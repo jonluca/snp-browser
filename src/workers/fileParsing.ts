@@ -270,8 +270,7 @@ async function extractSupportedFileFromZip(
       // Manual provider selection intentionally supports headerless raw files,
       // but README files must not win simply by appearing first in an archive.
       const rawRows = content
-        .split("\n")
-        .slice(0, 100)
+        .split("\n", 100)
         .some((line) => /^\s*["']?(?:rs|i)\d+["']?[,\t ]+.+[,\t ]+["']?\d+["']?[,\t ]+["']?[ACGTID-]/i.test(line));
       if (rawRows) fallback.push(candidate);
     }

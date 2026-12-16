@@ -2,6 +2,7 @@ import { afterEach, beforeAll, expect, test } from "bun:test";
 import initSqlJs, { type Database, type SqlJsStatic } from "sql.js";
 import { matchSNPsInBatches } from "../src/workers/snpMatching";
 import type { UserGenotype } from "../src/types/snp";
+import { getMatchInterpretation } from "../src/utils/findingInterpretation";
 
 let SQL: SqlJsStatic;
 const databases: Database[] = [];
@@ -40,6 +41,18 @@ test("unphased heterozygous genotypes match regardless of allele order", async (
   expect(matches).toHaveLength(1);
   expect(matches[0].genotype).toBe("ga");
   expect(matches[0].genotypeData?.genotype).toBe("ag");
+});
+
+test("reading priority uses the genotype rating independently of a variant article fallback", async () => {
+  const database = fixture("rs123", "A;G", "{{Rsnum|Orientation=plus|magnitude=8}}");
+  const [unrated] = await matchSNPsInBatches(database, columns, [userGenotype("ag")], () => {});
+  expect(unrated.parsedData.magnitude).toBe(8);
+  expect(unrated.parsedData.genotypeMagnitude).toBeNull();
+  expect(getMatchInterpretation(unrated).priority).toBe("context");
+  database.run("UPDATE genotypes SET content = ?", ["{{Genotype|magnitude=4|summary=Editorial interest}}"]);
+  const [rated] = await matchSNPsInBatches(database, columns, [userGenotype("ag")], () => {});
+  expect(rated.parsedData.genotypeMagnitude).toBe(4);
+  expect(getMatchInterpretation(rated).priority).toBe("research");
 });
 
 test("minus-strand matching normalizes allele order after complementing", async () => {
@@ -269,6 +282,11 @@ for (const acrossBatches of [false, true]) {
       expect(match.genotypeData).toBeUndefined();
       expect(match.parsedData.genotypeContent).toBeUndefined();
       expect(match.parsedData.summary).toBe("General variant context");
+      expect(getMatchInterpretation(match)).toMatchObject({
+        priority: "context",
+        matchLabel: "Conflicting uploaded calls",
+      });
+      expect(getMatchInterpretation(match).reason).toContain("conflicting calls or coordinates");
     }
     expect(matches.map((match) => match.genotype).sort()).toEqual(["ag", "gg"]);
   });
@@ -291,4 +309,21 @@ test("equivalent SNP calls retain genotype evidence after upload conflict checki
   const matches = await matchSNPsInBatches(database, columns, users, () => {});
   expect(matches).toHaveLength(3);
   expect(matches.every((match) => !match.ambiguous && match.genotypeData?.genotype === "ag")).toBe(true);
+});
+
+test("large uploads keep article-only calls and conflicts with IDs absent from SNPedia", async () => {
+  const database = fixture("Rs123", "A;G", "{{Rsnum|Orientation=plus}}", "rs123");
+  database.run("INSERT INTO snps VALUES (?, ?, NULL)", ["rs456", "{{Rsnum|summary=Article only}}"]);
+  const first: UserGenotype = { ...userGenotype("ag"), assembly: "GRCh37", strand: "plus" };
+  const last = { ...first, rsid: "i42", genotype: "gg" };
+  const article: UserGenotype = { ...userGenotype("aa", "rs456"), strand: "unknown" };
+  database.run("INSERT INTO snps VALUES ('rs789', 'Unrelated article', NULL)");
+  const calls = [first, article, ...Array<UserGenotype>(499).fill(userGenotype("tt", "rs999")), last];
+  const progress: number[] = [];
+  const matches = await matchSNPsInBatches(database, columns, calls, (current) => progress.push(current));
+  expect(matches).toEqual(await matchSNPsInBatches(database, columns, [first, article, last], () => {}));
+  expect(matches[0].ambiguous).toBe(true);
+  expect(matches[0].genotypeData).toBeUndefined();
+  expect(matches[1].parsedData.summary).toBe("Article only");
+  expect(progress.at(-1)).toBe(calls.length);
 });

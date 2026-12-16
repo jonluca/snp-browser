@@ -5,3 +5,7 @@ export interface ImportProgress {
   total?: number;
   unit?: "bytes" | "lines" | "pages" | "characters";
 }
+
+export type MatchProgress =
+  | { stage: "matches"; current: number; total: number; unit: "percent" }
+  | { stage: "genosets"; current?: number; total?: number; unit?: "genosets" };

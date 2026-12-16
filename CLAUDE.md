@@ -17,7 +17,7 @@ yarn dev
 bun dev
 
 # Type checking
-tsc -b
+npm run typecheck
 
 # Linting
 npm run lint
@@ -45,13 +45,15 @@ bun preview
 
 ### Vite Configuration
 
-- Uses **Rolldown** (a Rust-based Vite alternative) via `npm:rolldown-vite@7.2.2`
-- React plugin configured with Babel for Fast Refresh
-- **React Compiler is enabled** via `babel-plugin-react-compiler` in vite.config.ts:5-12
+- Uses **Vite 8** with its Rolldown bundler
+- `@vitejs/plugin-react` provides React support and Fast Refresh
+- **React Compiler is enabled** via `@rolldown/plugin-babel` and `babel-plugin-react-compiler` in `vite.config.ts`
 
 ### TypeScript Setup
 
 - Project uses TypeScript project references (tsconfig.json:3-6)
+- TypeScript 7 is installed via the `@typescript/native` npm alias. Build and typecheck scripts invoke its compiler explicitly to avoid the shared `tsc` executable name.
+- Keep `typescript` on 6.0.x for ESLint's compiler API compatibility. [Microsoft documents the need for both versions](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0); use the regular 6.0.x package because Bun 1.3.14 incorrectly resolves the compatibility wrapper's nested alias on a fresh install.
 - `tsconfig.app.json` - Application code configuration (src/ directory)
 - `tsconfig.node.json` - Build tooling configuration (vite.config.ts)
 - Strict mode enabled with additional linting options

@@ -60,6 +60,14 @@ VCF sequence calls preserve explicit allele boundaries. Indel evidence requires 
 
 Promethease imports only explicit personal calls from the report's embedded data. Historical annotations and genosets remain source report text. Annotation coordinates are not substituted for the original call's coordinates. PDFs preserve extractable text and page numbers; scanned pages need local OCR, and images or charts are not transcribed. These imports and the PDF parser run entirely on the device with locally served application assets.
 
+## Reading the results
+
+Within **Reference matches**, results default to a review order with filters for professional review, research or uncertainty, and background context. Each finding explains why it is in its group, whether the evidence matches the uploaded call, what supports it, and a useful next step. CSV exports include these explanations and their limitations.
+
+An independently classified, allele-matched ClinVar pathogenic or likely pathogenic record can receive professional-review priority; other classifications remain visible as caveats. Uncertain or conflicting records need clarification. The review status describes the source's review process, not disease probability. See [ClinVar classifications](https://www.ncbi.nlm.nih.gov/clinvar/docs/clinsig/) and [review status](https://www.ncbi.nlm.nih.gov/clinvar/docs/review_status/).
+
+SNPedia genotype magnitude of 3 or above receives research priority as an editorial-interest heuristic. An unrated genotype does not inherit the general variant's magnitude. Neither magnitude nor repute is a personal risk score; see [SNPedia magnitude](https://bots.snpedia.com/index.php/Magnitude) and [repute](https://bots.snpedia.com/index.php/Repute). Population frequency, study association, predicted consequence, and medication context retain separate source explanations. The app does not calculate absolute risk, establish a diagnosis, verify complete genoset conditions, or infer a prescribing recommendation.
+
 ## Tech Stack
 
 - **React 19** with React Compiler for automatic optimizations

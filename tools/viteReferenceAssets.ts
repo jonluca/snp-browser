@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
-import type { ReferenceManifest } from "../src/types/annotations";
+import type { ReferenceManifest } from "../src/types/annotations.ts";
 
 // A reference rebuild can leave old releases and temporary shards in public/.
 // Ship only the files selected by the catalog, while preserving source licenses.

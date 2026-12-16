@@ -2,8 +2,8 @@ import { defineConfig } from "vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
-import { referenceAssets } from "./tools/viteReferenceAssets";
-import { offlineApp } from "./tools/offlineApp";
+import { referenceAssets } from "./tools/viteReferenceAssets.ts";
+import { offlineApp } from "./tools/offlineApp.ts";
 
 const dbProxy = {
   "/snpedia/": {

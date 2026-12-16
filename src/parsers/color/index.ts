@@ -16,7 +16,7 @@ export class ParserColor implements DNAParser {
   readonly metadata = METADATA;
 
   validate(content: string): ValidationResult {
-    const lines = content.split("\n").slice(0, 500);
+    const lines = content.split("\n", 500);
     let hasHeader = false;
     let validDataLines = 0;
 

@@ -649,3 +649,23 @@ test("VCFs containing only failed quality calls retain the exclusion reason and 
     ]);
   }
 });
+
+test("biallelic SNPs retain the same bases, phase and called ALT as the general sequence decoder", async () => {
+  const header = "##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE\n";
+  const rows: string[] = [];
+  for (const ref of "aCgT") {
+    for (const alt of "AcGt") {
+      if (ref.toUpperCase() === alt.toUpperCase()) continue;
+      for (const genotype of ["0/0", "0|1", "1/0", "1|1"]) {
+        rows.push(`1\t100\trs123\t${ref}\t${alt}\t.\tPASS\t.\tDP:GT:FT\t17:${genotype}:PASS`);
+      }
+    }
+  }
+  const simple = await parserVCF.parse(header + rows.join("\n"), () => {});
+  const multi = await parserVCF.parse(
+    header + rows.map((row) => row.replace("\t.\tPASS", ",<NON_REF>\t.\tPASS")).join("\n"),
+    () => {},
+  );
+  expect(simple.genotypes).toHaveLength(rows.length);
+  expect(simple).toEqual(multi);
+});

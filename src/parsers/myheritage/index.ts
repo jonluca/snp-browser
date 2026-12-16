@@ -28,7 +28,7 @@ export class ParserMyHeritage implements DNAParser {
   readonly metadata = METADATA;
 
   validate(content: string): ValidationResult {
-    const lines = content.split("\n").slice(0, 5000);
+    const lines = content.split("\n", 5000);
 
     let hasMyHeritageHeader = false;
     let hasCSVHeader = false;

@@ -103,7 +103,7 @@ export function GenosetDisplay({ genosets }: GenosetDisplayProps) {
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-slate-500">
           {genoset.parsedData.magnitude !== undefined && (
             <span>
-              Magnitude <span className="text-slate-800">{genoset.parsedData.magnitude}</span>
+              SNPedia interest <span className="text-slate-800">{genoset.parsedData.magnitude}</span>
             </span>
           )}
           <span>
@@ -176,12 +176,15 @@ export function GenosetDisplay({ genosets }: GenosetDisplayProps) {
               onChange={(event) => setSortMode(event.target.value)}
               className="field-control sm:w-52"
             >
-              <option value="magnitude">Magnitude: high to low</option>
+              <option value="magnitude">SNPedia interest: high first</option>
               <option value="id">Genoset ID</option>
             </select>
           </div>
-          <div className="mt-3 text-right text-xs tabular-nums text-slate-500" aria-live="polite">
-            {filteredGenosets.length.toLocaleString()} of {genosets.length.toLocaleString()} related pages
+          <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-2 text-xs leading-5 text-slate-500">
+            <p>SNPedia interest ranks pages by editorial magnitude. It does not measure your health risk.</p>
+            <p className="tabular-nums" aria-live="polite">
+              {filteredGenosets.length.toLocaleString()} of {genosets.length.toLocaleString()} related pages
+            </p>
           </div>
         </div>
       </div>
@@ -262,23 +265,44 @@ export function GenosetDisplay({ genosets }: GenosetDisplayProps) {
                   Open SNPedia <span aria-hidden="true">↗</span>
                 </a>
               </div>
-              <p className="mt-5 text-lg leading-relaxed text-slate-800">
+              <section
+                className="mt-5 rounded-xl border border-brand-100 bg-brand-50/60 p-4"
+                aria-label="Genoset applicability"
+              >
+                <h4 className="text-sm font-semibold text-slate-900">Applicability not established</h4>
+                <p className="mt-2 text-sm leading-6 text-slate-700">
+                  This page references {selectedGenoset.matchedGenotypes.length} matched genotype
+                  {selectedGenoset.matchedGenotypes.length !== 1 ? "s" : ""}. Its full combination of conditions has not
+                  been checked.
+                </p>
+                <p className="mt-2 text-xs leading-5 text-slate-600">
+                  Use the references below to explore the connection, then review every condition in the source. A high
+                  interest score does not establish that this genoset applies to you.
+                </p>
+              </section>
+              <p className="section-label mt-6">Reported association</p>
+              <p className="mt-2 text-lg leading-relaxed text-slate-800">
                 {genosetSummary(selectedGenoset) || "No summary is available. Review the genoset research below."}
               </p>
-              <dl className="my-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200">
-                <div
-                  className="bg-white p-3.5"
-                  title="SNPedia's editorial measure of interest; not a probability or risk score."
-                >
-                  <dt className="text-[11px] font-medium text-slate-500">Magnitude</dt>
+              <dl className="my-6 grid gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-2">
+                <div className="bg-white p-3.5">
+                  <dt className="text-[11px] font-medium text-slate-500">SNPedia interest · magnitude</dt>
                   <dd className="mt-1 text-sm font-semibold text-slate-800">
                     {selectedGenoset.parsedData.magnitude ?? "Not rated"}
+                    <p className="mt-2 text-xs font-normal leading-5 text-slate-500">
+                      Higher scores indicate greater editorial interest. They do not measure the chance of a trait or
+                      the strength of the evidence.
+                    </p>
                   </dd>
                 </div>
                 <div className="bg-white p-3.5">
-                  <dt className="text-[11px] font-medium text-slate-500">SNPedia repute</dt>
-                  <dd className="mt-1 text-sm font-semibold capitalize text-slate-800">
+                  <dt className="text-[11px] font-medium text-slate-500">SNPedia association · repute</dt>
+                  <dd className="mt-1 text-sm font-semibold text-slate-800">
                     {plainWikiText(selectedGenoset.parsedData.repute ?? "") || "Not listed"}
+                    <p className="mt-2 text-xs font-normal leading-5 text-slate-500">
+                      “Good” and “bad” reflect the source’s view of an effect, not a medical verdict. An unset label can
+                      mean mixed effects, a neutral trait, or insufficient review.
+                    </p>
                   </dd>
                 </div>
               </dl>

@@ -3,6 +3,7 @@ import type { UserGenotype, MatchedSNP, ParsedSNPData } from "../types/snp";
 import { extractSnpediaFields, type SnpediaSourceFields } from "../utils/snpediaFields";
 import { userCallIdentity } from "../utils/matchIdentity";
 import { ambiguousCallIds } from "../utils/callAmbiguity";
+import { ensureRsidIndex } from "./referenceColumns";
 
 type OptionalSnpColumn = "gene" | "gene_s" | "clin_gene_name" | "clin_sig" | "clin_disease";
 
@@ -90,10 +91,10 @@ function parseContentData(
   snpContent: string,
   genotypeContent?: string,
   snpFields: SnpediaSourceFields = {},
+  orientations = parseOrientationFromContent(snpContent),
 ): ParsedSNPData {
   const snpSnpediaFields = extractSnpediaFields(snpContent, snpFields);
   const genotypeSnpediaFields = genotypeContent ? extractSnpediaFields(genotypeContent) : {};
-  const { orientation, stabilizedOrientation } = parseOrientationFromContent(snpContent);
 
   return {
     rsid,
@@ -101,11 +102,25 @@ function parseContentData(
     genotypeContent,
     geneSymbol: snpSnpediaFields.geneSymbol ?? genotypeSnpediaFields.geneSymbol,
     magnitude: genotypeSnpediaFields.magnitude ?? snpSnpediaFields.magnitude,
+    genotypeMagnitude: genotypeSnpediaFields.magnitude ?? null,
     repute: genotypeSnpediaFields.repute ?? snpSnpediaFields.repute,
     summary: genotypeSnpediaFields.summary ?? snpSnpediaFields.summary,
-    orientation,
-    stabilizedOrientation,
+    ...orientations,
   };
+}
+
+function readArticleIds(database: Database): Set<string> {
+  const ids = new Set<string>();
+  const statement = database.prepare("SELECT rsid FROM snps");
+  try {
+    while (statement.step()) {
+      const [id] = statement.get();
+      if (typeof id === "string") ids.add(id.toLowerCase());
+    }
+  } finally {
+    statement.free();
+  }
+  return ids;
 }
 
 /**
@@ -126,45 +141,69 @@ export async function matchSNPsInBatches(
   const emitted = new Map<string, MatchedSNP[]>();
   const batchSize = 500; // Stay well under SQLite's 999 parameter limit
 
-  // create index on lowercase snp_id for faster lookups
-  database.run(`CREATE INDEX IF NOT EXISTS idx_genotypes_snp_id_lower ON genotypes(lower(snp_id));`);
-  database.run(`CREATE INDEX IF NOT EXISTS idx_snps_rsid_nocase ON snps(rsid COLLATE NOCASE);`);
+  // For a genome-sized upload, scanning the smaller public ID index once
+  // avoids sending hundreds of thousands of misses through the WASM boundary.
+  // Conflicts above must still include every call, even those without articles.
+  const articleCount = Number(database.exec("SELECT COUNT(*) FROM snps")[0].values[0][0]);
+  const articleIds = genotypes.length > articleCount ? readArticleIds(database) : undefined;
+  const joinColumns = getGenotypeJoinColumns(snpsTableColumns);
+  let genotypeIndexReady = false;
+  let articleIndexReady = false;
 
   for (let i = 0; i < genotypes.length; i += batchSize) {
-    const batch = genotypes.slice(i, Math.min(i + batchSize, genotypes.length));
     const genotypesByRsid = new Map<string, UserGenotype[]>();
-    const contextUsers = new Set(
-      batch.filter(
-        (user) =>
-          ambiguous.has(user.rsid.toLowerCase()) ||
-          user.strand === "unknown" ||
-          user.alleles ||
-          (user.ref?.length ?? 0) > 1 ||
-          /[/|]/.test(user.genotype),
-      ),
-    );
-    for (const genotype of batch) {
-      const rsid = genotype.rsid.toLowerCase();
+    const contextUsers = new Set<UserGenotype>();
+    const genotypeIds = new Set<string>();
+    const end = Math.min(i + batchSize, genotypes.length);
+    for (let index = i; index < end; index++) {
+      const user = genotypes[index];
+      // A generated coordinate key represents a VCF record with no SNPedia ID.
+      // It still participates in conflict detection and coordinate-based packs.
+      if (user.assembly && user.rsid.startsWith(`${user.assembly}:`)) continue;
+      const rsid = user.rsid.toLowerCase();
+      if (articleIds && !articleIds.has(rsid)) continue;
       const candidates = genotypesByRsid.get(rsid) ?? [];
-      candidates.push(genotype);
+      candidates.push(user);
       genotypesByRsid.set(rsid, candidates);
+
+      // General articles are fetched separately. Only join genotype rows
+      // for identifiers with at least one eligible call in this batch.
+      if (
+        ambiguous.has(rsid) ||
+        user.strand === "unknown" ||
+        user.alleles ||
+        (user.ref?.length ?? 0) > 1 ||
+        /[/|]/.test(user.genotype)
+      ) {
+        contextUsers.add(user);
+      } else {
+        genotypeIds.add(rsid);
+      }
     }
-    const rsids = [...genotypesByRsid.keys()];
+    const rsids = [...genotypeIds];
+    if (!articleIndexReady && genotypesByRsid.size) {
+      ensureRsidIndex(database);
+      articleIndexReady = true;
+    }
+    if (!genotypeIndexReady && rsids.length) {
+      database.run("CREATE INDEX IF NOT EXISTS idx_genotypes_snp_id_lower ON genotypes(lower(snp_id))");
+      genotypeIndexReady = true;
+    }
 
     // Create parameterized query - join genotypes with snps on snp_id
     const placeholders = rsids.map(() => "?").join(",");
     const query = `
-      SELECT ${getGenotypeJoinColumns(snpsTableColumns)}
+      SELECT ${joinColumns}
       FROM genotypes g
       INNER JOIN snps s ON g.snp_id = s.rsid COLLATE NOCASE
       WHERE lower(g.snp_id) IN (${placeholders})
     `;
 
-    const stmt = database.prepare(query);
+    const stmt = rsids.length ? database.prepare(query) : undefined;
     try {
-      stmt.bind(rsids);
+      stmt?.bind(rsids);
 
-      while (stmt.step()) {
+      while (stmt?.step()) {
         const row = stmt.getAsObject();
         const snp_id = row.snp_id as string;
 
@@ -177,7 +216,8 @@ export async function matchSNPsInBatches(
         const genotypeContent = (row.genotype_content as string) || "";
 
         // Determine orientation for this SNP
-        const { orientation, stabilizedOrientation } = parseOrientationFromContent(snpContent);
+        const orientations = parseOrientationFromContent(snpContent);
+        const { orientation, stabilizedOrientation } = orientations;
         // Per SNPedia docs, StabilizedOrientation is what the genotype definitions use;
         // fall back to Orientation if needed.
         const effectiveOrientation: Orientation =
@@ -227,7 +267,6 @@ export async function matchSNPsInBatches(
           )
             continue;
 
-          // Parse content (this will also re-parse orientation and make it available downstream)
           const snpFields = {
             gene: row.snp_gene,
             gene_s: row.snp_gene_s,
@@ -235,7 +274,7 @@ export async function matchSNPsInBatches(
             clin_sig: row.snp_clin_sig,
             clin_disease: row.snp_clin_disease,
           };
-          const parsedData = parseContentData(rsid, snpContent, genotypeContent, snpFields);
+          const parsedData = parseContentData(rsid, snpContent, genotypeContent, snpFields, orientations);
 
           const match: MatchedSNP = {
             ...userGenotype,
@@ -265,7 +304,7 @@ export async function matchSNPsInBatches(
         }
       }
     } finally {
-      stmt.free();
+      stmt?.free();
     }
 
     // Keep the source's general variant article when strand or sequence identity

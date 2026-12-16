@@ -47,6 +47,22 @@ export interface AnnotationMatchSummary {
   alleleCount: number;
   unresolvedCount: number;
   genes: string[];
+  /** Compact interpretation signals; never carries source articles into genome-wide result lists. */
+  interpretation?: AnnotationInterpretationSummary;
+}
+
+export interface AnnotationInterpretationSummary {
+  clinvarPathogenic?: number;
+  clinvarUncertain?: boolean;
+  clinvarConflicting?: boolean;
+  clinvarBenign?: boolean;
+  clinvarUnclassified?: boolean;
+  clinvarDrugResponse?: boolean;
+  clinvarLowPenetrance?: boolean;
+  clinvarUnmatchedPathogenic?: boolean;
+  /** Weakest review support among the matched pathogenic records, from 0 to 4 stars. */
+  clinvarReviewLevel?: 0 | 1 | 2 | 3 | 4;
+  geneDrugContext?: boolean;
 }
 
 export interface ReferenceShard {

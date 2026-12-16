@@ -107,7 +107,7 @@ export function lookupReferenceAliases(database: Database, rsids: string[]): Map
 // SQLite's default BINARY text order compares UTF-8 code points, and lower()
 // folds ASCII only. Keep JS merging identical to the per-file SQL page order.
 function sqliteTextOrder(left: string, right: string): number {
-  for (let l = 0, r = 0; l < left.length && r < right.length; ) {
+  for (let l = 0, r = 0; l < left.length && r < right.length;) {
     const a = left.codePointAt(l)!;
     const b = right.codePointAt(r)!;
     if (a !== b) return a < b ? -1 : 1;
@@ -151,7 +151,10 @@ export function searchReferenceAnnotations(
   if (term && mode === "variant") {
     const rsid = normalizeRsid(term);
     if (!rsid) return { annotations: [], total: 0 };
-    conditions.push("(rsid = ? COLLATE NOCASE OR rsid IN (SELECT rsid FROM aliases WHERE alias = ? COLLATE NOCASE))");
+    // Probe the NOCASE rsID index for both the requested and merged IDs.
+    conditions.push(
+      "rsid COLLATE NOCASE IN (SELECT ? UNION ALL SELECT rsid FROM aliases WHERE alias = ? COLLATE NOCASE)",
+    );
     params.push(rsid, rsid);
   } else if (term && mode === "gene") {
     conditions.push(wholeGeneCondition("?"));

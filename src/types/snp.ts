@@ -63,6 +63,8 @@ export interface ParsedSNPData {
   genotypeContent?: string; // Content specific to the user's genotype
   geneSymbol?: string;
   magnitude?: number;
+  /** Genotype article rating only; null means it has no rating, unlike the variant-level fallback. */
+  genotypeMagnitude?: number | null;
   repute?: string;
   summary?: string;
   // Any other fields we extract from content

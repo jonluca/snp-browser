@@ -11,6 +11,7 @@ import type {
   VariantAnnotation,
 } from "../types/annotations";
 import type { UserGenotype } from "../types/snp";
+import { addAnnotationInterpretation } from "../utils/findingInterpretation";
 import { ambiguousUsers, indexUser, type IndexedUsers } from "../utils/callAmbiguity";
 import { MAX_REFERENCE_EXPORT_ROWS, type SNPSearchFilters } from "./snpSearch";
 import {
@@ -558,6 +559,7 @@ export class ReferenceStore {
         if (annotation.matchType === "allele") summary.alleleCount++;
         if (annotation.matchType === "unresolved") summary.unresolvedCount++;
         if (annotation.gene && !summary.genes.includes(annotation.gene)) summary.genes.push(annotation.gene);
+        addAnnotationInterpretation(summary, annotation);
         summaries.set(key, { ...summary, ambiguous: ambiguous.has(key) });
         if (!summaryOnly) {
           const entries = evidence.get(key) ?? [];

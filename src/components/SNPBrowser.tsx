@@ -311,7 +311,10 @@ export function SNPBrowser({
         <div>
           <p className="section-label mb-2">{selectedPack?.pack.name ?? "SNPedia"} reference</p>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Explore the database</h1>
-          <p className="mt-2 text-sm text-slate-500">Find a variant, follow a gene, or explore a condition.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+            Find a variant, follow a gene, or explore a condition. These are reference records; your genotype is not
+            assessed in this view.
+          </p>
         </div>
         <button
           type="button"
@@ -643,9 +646,18 @@ export function SNPBrowser({
                         )}
                       </div>
                       <p className="line-clamp-2 text-xs leading-5 text-slate-500">{fields.preview}</p>
-                      {fields.clinicalSignificance && (
-                        <span className="tag mt-2 max-w-full truncate">{fields.clinicalSignificance}</span>
-                      )}
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {fields.clinicalSignificance && (
+                          <span className="tag max-w-full whitespace-normal text-left">
+                            Source classification: {fields.clinicalSignificance}
+                          </span>
+                        )}
+                        {!snp.referenceSource && fields.magnitude !== undefined && (
+                          <span className="text-[11px] font-medium text-slate-500">
+                            SNPedia interest {fields.magnitude}
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 }}
@@ -708,7 +720,21 @@ export function SNPBrowser({
               {selectedFields.summary && (
                 <p className="mt-5 text-lg leading-7 text-slate-700">{selectedFields.summary}</p>
               )}
-              <dl className="my-6 grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 text-sm">
+              <section
+                className="mt-5 rounded-xl border border-brand-100 bg-brand-50/60 p-4"
+                aria-label="How to use this record"
+              >
+                <h3 className="text-sm font-semibold text-slate-900">Does this apply to you?</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-700">
+                  This page describes a reference variant. Its relevance depends on the exact allele or genotype, the
+                  reported condition, and the supporting evidence. Your genotype has not been compared here.
+                </p>
+                <p className="mt-2 text-xs leading-5 text-slate-600">
+                  Start with the source’s allele and condition, then check its review status and evaluation date below.
+                  For SNPedia, read the page for the specific genotype as well as the general variant notes.
+                </p>
+              </section>
+              <dl className="my-6 grid gap-x-6 gap-y-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="mb-1 text-xs text-slate-400">Gene</dt>
                   <dd className="break-words font-medium text-slate-800">
@@ -717,9 +743,38 @@ export function SNPBrowser({
                 </div>
                 {!selectedSNP.referenceSource && (
                   <div>
-                    <dt className="mb-1 text-xs text-slate-400">Clinical significance</dt>
+                    <dt className="mb-1 text-xs text-slate-500">Source clinical classification</dt>
                     <dd className="break-words font-medium text-slate-800">
                       {selectedFields.clinicalSignificance || "Not classified"}
+                      <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+                        {selectedFields.clinicalSignificance
+                          ? "Reported in the source for its allele and condition; not a classification of your result."
+                          : "No classification is recorded here. This alone does not establish clinical relevance."}
+                      </p>
+                    </dd>
+                  </div>
+                )}
+                {!selectedSNP.referenceSource && selectedFields.magnitude !== undefined && (
+                  <div>
+                    <dt className="mb-1 text-xs text-slate-500">SNPedia interest · magnitude</dt>
+                    <dd className="font-medium text-slate-800">
+                      {selectedFields.magnitude}
+                      <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+                        A subjective reading priority assigned by SNPedia. Higher values indicate more interest, not a
+                        probability of disease or a measure of evidence quality.
+                      </p>
+                    </dd>
+                  </div>
+                )}
+                {!selectedSNP.referenceSource && selectedFields.repute && (
+                  <div>
+                    <dt className="mb-1 text-xs text-slate-500">SNPedia association · repute</dt>
+                    <dd className="break-words font-medium text-slate-800">
+                      {selectedFields.repute}
+                      <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+                        “Good” or “bad” describes the source’s view of a reported effect. It is not a medical verdict
+                        and can depend on the genotype and trait.
+                      </p>
                     </dd>
                   </div>
                 )}
@@ -733,7 +788,7 @@ export function SNPBrowser({
                   </div>
                 )}
                 {selectedFields.disease && (
-                  <div className="col-span-2">
+                  <div className="sm:col-span-2">
                     <dt className="mb-1 text-xs text-slate-400">Associated condition</dt>
                     <dd className="break-words leading-6 text-slate-700">{selectedFields.disease}</dd>
                   </div>

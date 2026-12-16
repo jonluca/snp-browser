@@ -21,6 +21,7 @@ function mergeSummary(match: MatchedSNP, annotationSummary?: AnnotationMatchSumm
       magnitude: fields.magnitude,
       repute: fields.repute,
       genotypeContent: undefined,
+      genotypeMagnitude: null,
     },
   };
 }
@@ -31,12 +32,13 @@ export function mergeReferenceMatches(
   summaries: Map<string, AnnotationMatchSummary>,
 ): MatchedSNP[] {
   const result = snpediaMatches.map((match) => mergeSummary(match, summaries.get(match.rsid.toLowerCase())));
+  if (!summaries.size) return result;
   const existing = new Set(result.map(userCallIdentity));
   for (const user of users) {
-    const id = user.rsid.toLowerCase();
+    const annotationSummary = summaries.get(user.rsid.toLowerCase());
+    if (!annotationSummary) continue;
     const identity = userCallIdentity(user);
-    const annotationSummary = summaries.get(id);
-    if (!annotationSummary || existing.has(identity)) continue;
+    if (existing.has(identity)) continue;
     existing.add(identity);
     result.push({
       ...user,
@@ -54,7 +56,7 @@ export function mergeReferenceMatches(
         rsid: user.rsid,
         rawContent: "",
         geneSymbol: annotationSummary.genes.join(", "),
-        summary: `${annotationSummary.count.toLocaleString()} reference annotations from ${annotationSummary.sources.length} ${annotationSummary.sources.length === 1 ? "source" : "sources"}.`,
+        summary: `${annotationSummary.count.toLocaleString()} reference ${annotationSummary.count === 1 ? "annotation" : "annotations"} from ${annotationSummary.sources.length} ${annotationSummary.sources.length === 1 ? "source" : "sources"}.`,
       },
     });
   }

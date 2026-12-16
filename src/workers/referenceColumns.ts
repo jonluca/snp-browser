@@ -3,6 +3,11 @@ import type { Database, Statement } from "sql.js";
 type ReferenceColumn = "chromosome" | "position";
 const REFERENCE_COLUMNS: ReferenceColumn[] = ["chromosome", "position"];
 
+/** Shared by paged browsing and the case-insensitive genotype join. */
+export function ensureRsidIndex(database: Database): void {
+  database.run("CREATE INDEX IF NOT EXISTS idx_snps_rsid_nocase ON snps(rsid COLLATE NOCASE)");
+}
+
 function firstTemplateCoordinates(content: string): Partial<Record<ReferenceColumn, string>> {
   const start = content.indexOf("{{");
   if (start < 0) return {};
@@ -22,24 +27,25 @@ function firstTemplateCoordinates(content: string): Partial<Record<ReferenceColu
   // Only top-level parameters of the first template count. Pipes in nested
   // templates and wiki links must not introduce unrelated coordinate fields.
   for (let index = start + 2; index < content.length; index++) {
-    const pair = content.slice(index, index + 2);
-    if (pair === "{{") {
+    const char = content[index];
+    const next = content[index + 1];
+    if (char === "{" && next === "{") {
       depth++;
       index++;
-    } else if (pair === "}}") {
+    } else if (char === "}" && next === "}") {
       depth--;
       if (depth === 0) {
         readParameter(index);
         return fields;
       }
       index++;
-    } else if (pair === "[[") {
+    } else if (char === "[" && next === "[") {
       linkDepth++;
       index++;
-    } else if (pair === "]]") {
+    } else if (char === "]" && next === "]") {
       linkDepth = Math.max(0, linkDepth - 1);
       index++;
-    } else if (content[index] === "|" && depth === 1 && linkDepth === 0) {
+    } else if (char === "|" && depth === 1 && linkDepth === 0) {
       readParameter(index);
       parameterStart = index + 1;
     }
@@ -60,6 +66,14 @@ function normalizeChromosome(value: string | undefined): string | null {
   return chromosome === "M" ? "MT" : null;
 }
 
+export function referenceCoordinates(content: string): Record<ReferenceColumn, string | null> {
+  const fields = firstTemplateCoordinates(content);
+  return {
+    chromosome: normalizeChromosome(fields.chromosome),
+    position: fields.position && /^\d+$/.test(fields.position) ? fields.position : null,
+  };
+}
+
 /** Add coordinates to legacy reference schemas in the worker's in-memory DB. */
 export function prepareReferenceColumns(database: Database, columns: Set<string>): void {
   const missingColumns = REFERENCE_COLUMNS.filter((column) => !columns.has(column));
@@ -78,11 +92,7 @@ export function prepareReferenceColumns(database: Database, columns: Set<string>
     while (rows.step()) {
       const [rsid, content] = rows.get();
       if (typeof content !== "string") continue;
-      const fields = firstTemplateCoordinates(content);
-      const values: Record<ReferenceColumn, string | null> = {
-        chromosome: normalizeChromosome(fields.chromosome),
-        position: fields.position && /^\d+$/.test(fields.position) ? fields.position : null,
-      };
+      const values = referenceCoordinates(content);
       // NULL is already the default, so avoid writes for entries without data.
       if (!missingColumns.some((column) => values[column] !== null)) continue;
       update.run([...missingColumns.map((column) => values[column]), rsid]);

@@ -29,7 +29,7 @@ export class ParserFTDNA implements DNAParser {
   readonly metadata = METADATA;
 
   validate(content: string): ValidationResult {
-    const lines = content.split("\n").slice(0, 100); // Check first 100 lines
+    const lines = content.split("\n", 100);
 
     let hasFTDNAHeader = false;
     let hasCSVHeader = false;

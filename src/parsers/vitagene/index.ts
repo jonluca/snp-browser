@@ -17,7 +17,7 @@ export class ParserVitagene implements DNAParser {
   readonly metadata = METADATA;
 
   validate(content: string): ValidationResult {
-    const lines = content.split("\n").slice(0, SAMPLE_LINE_COUNT);
+    const lines = content.split("\n", SAMPLE_LINE_COUNT);
 
     let hasHeader = false;
     let hasVitageneComment = false;

@@ -122,8 +122,9 @@ export function analyzeHaplogroups(genotypes: Iterable<UserGenotype>): Haplogrou
   const lineageCounts = { Y: 0, MT: 0 };
   for (const call of genotypes) {
     const chromosome = normalizeChromosome(call.chromosome);
-    if (chromosome === "Y" || chromosome === "MT") lineageCounts[chromosome]++;
     const byId = byRsid.get(normalizeRsid(call.rsid) ?? "");
+    if (chromosome === "Y" || chromosome === "MT") lineageCounts[chromosome]++;
+    else if (!byId) continue;
     const position = normalizePosition(call.position);
     const atPosition = byPosition.get(`${chromosome}:${position}`);
     if (!byId && !atPosition) continue;

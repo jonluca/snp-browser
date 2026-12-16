@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { AnnotationMatchSummary } from "../src/types/annotations";
 import type { MatchedSNP } from "../src/types/snp";
+import { getMatchInterpretation } from "../src/utils/findingInterpretation";
 import { mergeReferenceMatches } from "../src/workers/referenceMatching";
 
 function match(): MatchedSNP {
@@ -24,6 +25,7 @@ function match(): MatchedSNP {
       summary: "Personal claim",
       genotypeContent: "Personal claim",
       magnitude: 4,
+      genotypeMagnitude: 4,
       repute: "Bad",
     },
   };
@@ -50,6 +52,7 @@ test("SNPedia upload conflicts survive empty, uncovered and nonambiguous referen
     expect(merged.genotype).toBe("AG");
     expect(merged.genotypeData).toBeUndefined();
     expect(merged.parsedData.summary).toBe("General context");
+    expect(getMatchInterpretation(merged).matchLabel).toBe("Conflicting uploaded calls");
   }
   expect(source.genotypeData).toBeDefined();
   expect(source.parsedData.summary).toBe("Personal claim");
@@ -63,10 +66,12 @@ test("reference alias conflicts remove all genotype-specific fields before genos
   expect(merged.parsedData).toMatchObject({
     summary: "General context",
     magnitude: 1,
+    genotypeMagnitude: null,
     geneSymbol: "GENE",
   });
   expect(merged.parsedData.genotypeContent).toBeUndefined();
   expect(merged.parsedData.repute).toBeUndefined();
+  expect(getMatchInterpretation(merged).priority).toBe("context");
   expect(source.genotypeData).toBeDefined();
 });
 
@@ -84,5 +89,6 @@ test("reference-only conflicts retain distinct calls and deduplicate only identi
     const merged = mergeReferenceMatches(users, snpedia, new Map([["rs123", summary(true)]]));
     expect(merged.map((row) => row.genotype)).toEqual(["AG", "GG"]);
     expect(merged.every((row) => row.ambiguous && !row.genotypeData)).toBe(true);
+    expect(merged.every((row) => getMatchInterpretation(row).matchLabel === "Conflicting uploaded calls")).toBe(true);
   }
 });

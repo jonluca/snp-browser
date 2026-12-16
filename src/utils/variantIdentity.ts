@@ -3,12 +3,14 @@ import type { UserGenotype } from "../types/snp";
 
 export function normalizeRsid(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
+  if (/^rs[1-9]\d*$/.test(value)) return value;
   const match = /^rs0*([1-9]\d*)$/i.exec(value.trim());
   return match ? `rs${match[1]}` : undefined;
 }
 
 export function normalizeChromosome(value: unknown): string | undefined {
   if (typeof value !== "string" && typeof value !== "number") return undefined;
+  if (typeof value === "string" && /^(?:[1-9]|1\d|2[0-2]|X|Y|MT)$/.test(value)) return value;
   const chromosome = String(value).trim().replace(/^chr/i, "").toUpperCase();
   if (chromosome === "M" || chromosome === "MT") return "MT";
   if (chromosome === "X" || chromosome === "Y") return chromosome;
@@ -20,6 +22,7 @@ export function normalizeChromosome(value: unknown): string | undefined {
 
 export function normalizeAssembly(value: unknown): GenomeAssembly | undefined {
   if (typeof value !== "string") return undefined;
+  if (value === "GRCh37" || value === "GRCh38") return value;
   const assembly = value
     .trim()
     .replace(/[\s:_-]/g, "")

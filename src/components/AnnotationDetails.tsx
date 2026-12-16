@@ -1,5 +1,6 @@
 import type { AnnotationEvidence, AnnotationSource } from "../types/annotations";
 import { useState } from "react";
+import { interpretEvidence } from "../utils/evidenceInterpretation";
 import {
   ANNOTATION_SOURCE_NAMES,
   ANNOTATION_SOURCE_ORDER,
@@ -18,15 +19,6 @@ const MATCH_LABELS: Record<AnnotationEvidence["matchType"], string> = {
   locus: "Variant context",
   gene: "Gene context",
   unresolved: "Allele match unresolved",
-};
-
-const SOURCE_CONTEXT: Partial<Record<AnnotationSource, string>> = {
-  clinvar: "Submitted interpretations may differ. Review status and evaluation dates reflect the source.",
-  gnomad: "Population frequencies describe the sampled groups and quality filters in this source.",
-  gwas: "Associations describe the reported study population, effect estimate, and statistical evidence.",
-  ensembl: "Predicted consequences depend on the annotated transcript and reference release.",
-  clinpgx: "Drug-response interpretation can depend on additional variants, phase, and diplotypes.",
-  cpic: "Gene–drug guideline context can depend on a complete diplotype and other clinical information.",
 };
 
 const PRIMARY_FIELDS = new Set([
@@ -104,6 +96,7 @@ function EvidenceFields({ entries }: { entries: Array<[string, string | number |
 
 function EvidenceCard({ annotation }: { annotation: AnnotationEvidence }) {
   const { fields } = annotation;
+  const interpretation = interpretEvidence(annotation);
   const sourceUrl = safeReferenceUrl(annotation.url);
   const entries = Object.entries(fields).filter(
     ([key, value]) =>
@@ -149,6 +142,33 @@ function EvidenceCard({ annotation }: { annotation: AnnotationEvidence }) {
           {annotation.summary}
         </p>
       )}
+
+      <div className="mt-4 rounded-lg border border-brand-100 bg-brand-50/60 p-3.5">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-brand-700">What this tells you</p>
+        <p className="mt-1.5 text-sm font-semibold leading-5 text-slate-900">{interpretation.headline}</p>
+        <p className="mt-1.5 text-xs leading-5 text-slate-600">{interpretation.explanation}</p>
+        <dl className="mt-3 space-y-2 border-t border-brand-100 pt-3 text-xs leading-5">
+          <div>
+            <dt className="font-semibold text-slate-700">Evidence</dt>
+            <dd className="text-slate-600">{interpretation.evidence}</dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-slate-700">Applies to this result?</dt>
+            <dd className="text-slate-600">{interpretation.applicability}</dd>
+          </div>
+        </dl>
+        {interpretation.detail && <p className="mt-2 text-xs leading-5 text-slate-600">{interpretation.detail}</p>}
+        {interpretation.learnMore && (
+          <a
+            href={interpretation.learnMore.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-block text-xs leading-5 text-brand-700 underline underline-offset-2"
+          >
+            {interpretation.learnMore.label} ↗
+          </a>
+        )}
+      </div>
 
       {(annotation.reviewStatus || annotation.lastEvaluated || release || releaseDate || upstreamRelease) && (
         <dl className="mt-4 space-y-1.5 rounded-lg bg-slate-50 px-3 py-2.5 text-xs leading-5">
@@ -240,7 +260,6 @@ function EvidenceGroup({ source, records }: { source: AnnotationSource; records:
             {records.length.toLocaleString()} {records.length === 1 ? "record" : "records"}
           </span>
         </h3>
-        {SOURCE_CONTEXT[source] && <p className="mt-1.5 text-xs leading-5 text-slate-500">{SOURCE_CONTEXT[source]}</p>}
       </div>
       <div className="space-y-3">
         {records.slice(0, visible).map((annotation) => (

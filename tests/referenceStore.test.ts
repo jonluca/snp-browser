@@ -8,6 +8,7 @@ import { validateReferenceManifest } from "../src/workers/referenceManifest";
 import { mergeReferenceMatches } from "../src/workers/referenceMatching";
 import { prepareReferenceKeys, referenceLookupKeys } from "../src/workers/referenceRouting";
 import { MAX_REFERENCE_EXPORT_ROWS } from "../src/workers/snpSearch";
+import { getMatchInterpretation } from "../src/utils/findingInterpretation";
 import parserVCF from "../src/parsers/vcf";
 
 let SQL: SqlJsStatic;
@@ -325,6 +326,50 @@ test("large result summaries omit annotation bodies and expand coverage beyond S
   expect(merged[0].genotypeData).toBeUndefined();
   expect(merged[0].annotations).toBeUndefined();
   expect(merged[0].annotationSummary?.count).toBe(2);
+});
+
+test("summary-only matching retains clinical priority, conflicts and identity limits without annotation bodies", async () => {
+  const source = await pack("clinvar", [
+    [
+      annotation("review", "rs123", { fields: { CLNSIG: "Pathogenic" }, reviewStatus: "reviewed by expert panel" }),
+      annotation("benign-other-condition", "rs123", { fields: { CLNSIG: "Benign", CLNDN: "Condition B" } }),
+      annotation("unclassified-haplotype", "rs123", {
+        fields: { CLNSIG: "Pathogenic", CLNDN: "Haplotype condition C" },
+        reviewStatus: "no classification for the individual variant",
+      }),
+      annotation("conflict-one", "rs456", {
+        position: 200,
+        fields: { CLNSIG: "Conflicting classifications of pathogenicity" },
+      }),
+      annotation("conflict-two", "rs456", { position: 200, fields: { CLNSIG: "Uncertain significance" } }),
+    ],
+  ]);
+  serveCatalog([source]);
+  const references = store();
+  await references.initialize(catalogUrl);
+  await references.download(source.id, () => undefined);
+  const calls = [user, { ...user, rsid: "rs456", position: "200" }];
+  const compact = await references.match(calls, () => undefined, true);
+  const full = await references.match(calls, () => undefined);
+  expect(compact.evidence.size).toBe(0);
+  expect(compact.summaries).toEqual(full.summaries);
+  const results = mergeReferenceMatches(calls, [], compact.summaries);
+  expect(results[0].annotations).toBeUndefined();
+  expect(getMatchInterpretation(results[0]).priority).toBe("review");
+  expect(getMatchInterpretation(results[0]).evidenceLabel).toBe("ClinVar · expert panel");
+  expect(getMatchInterpretation(results[0]).limitations.join(" ")).toContain(
+    "different conditions or allele combinations",
+  );
+  expect(compact.summaries.get("rs123")?.interpretation?.clinvarPathogenic).toBe(1);
+  expect(getMatchInterpretation(results[1]).priority).toBe("research");
+  expect(getMatchInterpretation(results[1]).label).toBe("Needs clarification");
+  expect(getMatchInterpretation(results[1]).evidenceLabel).toBe("ClinVar · conflicting evidence");
+  for (const changed of [[{ ...user, assembly: undefined }], [user, { ...user, genotype: "AA" }]]) {
+    const result = await references.match(changed, () => undefined, true);
+    const merged = mergeReferenceMatches(changed, [], result.summaries);
+    expect(result.summaries.get("rs123")?.interpretation?.clinvarPathogenic).toBeUndefined();
+    expect(getMatchInterpretation(merged[0]).priority).toBe("context");
+  }
 });
 
 test("conflicting calls and unknown builds cannot become confirmed allele summaries", async () => {
@@ -1153,4 +1198,24 @@ test("navigation cancellation aborts the intended request and a late old abort c
   expect((await replacement).annotations.map((row) => row.id)).toEqual(["new"]);
   expect(opened).toEqual([["new"]]);
   expect(references.getStates()[0]).toMatchObject({ status: "ready", enabled: true });
+});
+
+test("exact variant search returns direct and alias records once across pages", async () => {
+  const source = await pack(
+    "merged-ids",
+    [[annotation("direct", "rs99"), annotation("merged", "rs123"), annotation("unrelated", "rs990")]],
+    [
+      ["rs99", "rs123"],
+      ["rs99", "rs123"],
+    ],
+  );
+  serveCatalog([source]);
+  const references = store();
+  await references.initialize(catalogUrl);
+  await references.download(source.id, () => undefined);
+  const first = await references.search(source.id, { searchTerm: "RS99", limit: 1 });
+  const second = await references.search(source.id, { searchTerm: "RS99", limit: 1, offset: 1 });
+  expect(first.total).toBe(2);
+  expect(first.annotations.map((row) => row.id)).toEqual(["direct"]);
+  expect(second.annotations.map((row) => row.id)).toEqual(["merged"]);
 });

@@ -23,7 +23,7 @@ export class Parser23andMe implements DNAParser {
   readonly metadata = METADATA;
 
   validate(content: string): ValidationResult {
-    const lines = content.split("\n").slice(0, 100); // Check first 100 lines
+    const lines = content.split("\n", 100);
 
     // Check for 23andMe-specific markers
     let hasCommentLines = false;

@@ -49,3 +49,24 @@ test("search treats wildcard characters as literal user text", () => {
   expect(searchSNPs(db, columns, { searchTerm: "_" }).total).toBe(0);
   expect(searchSNPs(db, columns, { searchTerm: "' OR 1=1 --" }).total).toBe(0);
 });
+
+test("search returns the full count for an empty page or count-only query", () => {
+  const db = fixture();
+  expect(searchSNPs(db, columns, { searchTerm: "rs1", offset: 3 })).toEqual({ total: 3, results: [] });
+  expect(searchSNPs(db, columns, { gene: "GENE1", limit: 0 })).toEqual({ total: 2, results: [] });
+  expect(searchSNPs(db, columns, { limit: 0 })).toEqual({ total: 3, results: [] });
+  expect(searchSNPs(db, columns, { searchTerm: "unmatched" })).toEqual({ total: 0, results: [] });
+  expect(searchSNPs(db, columns, { searchTerm: "rs1", limit: 1 }).results[0]).not.toHaveProperty("total");
+});
+
+test("filtered pagination also supports a reference keyed directly by rsID", () => {
+  const db = fixture();
+  db.run("ALTER TABLE snps RENAME TO source");
+  db.run(
+    "CREATE TABLE snps (rsid TEXT PRIMARY KEY, content TEXT, scraped_at TEXT, gene TEXT, chromosome TEXT) WITHOUT ROWID",
+  );
+  db.run("INSERT INTO snps SELECT * FROM source");
+  const page = searchSNPs(db, columns, { searchTerm: "rs1", limit: 1, offset: 1 });
+  expect(page.total).toBe(3);
+  expect(page.results.map((row) => row.rsid)).toEqual(["rs10"]);
+});

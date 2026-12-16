@@ -12,9 +12,37 @@ import type { Remote } from "comlink";
 import type { SNPMatcherWorkerApi } from "../workers/snpMatcher.worker";
 import { ANNOTATION_SOURCE_NAMES } from "../utils/annotationPresentation";
 import { countMatchVariants, createMatchRows, userCallIdentity, variantLabel } from "../utils/matchIdentity";
+import {
+  getMatchInterpretation,
+  type FindingInterpretation,
+  type ReviewPriority,
+} from "../utils/findingInterpretation";
+import { FindingSummary, ReviewBadge, ReviewGuide } from "./FindingSummary";
+import { getMatchInterest } from "../utils/matchInterest";
+import { extractSnpediaFields } from "../utils/snpediaFields";
 
 type ViewMode = "snps" | "genosets";
-type SortMode = "magnitude" | "rsid";
+type SortMode = "priority" | "magnitude" | "rsid";
+const REVIEW_GROUPS: { priority: ReviewPriority; title: string; description: string; color: string }[] = [
+  {
+    priority: "review",
+    title: "Professional review",
+    description: "Matched findings to discuss",
+    color: "bg-amber-400",
+  },
+  {
+    priority: "research",
+    title: "Worth exploring",
+    description: "Research interest or uncertainty",
+    color: "bg-sky-400",
+  },
+  {
+    priority: "context",
+    title: "Background context",
+    description: "Limited or general information",
+    color: "bg-slate-400",
+  },
+];
 
 interface ResultsDisplayProps {
   matches: MatchedSNP[];
@@ -25,111 +53,154 @@ interface ResultsDisplayProps {
 
 const parsedValue = (value: unknown) => (value === null || value === undefined ? "" : String(value));
 const rsidCollator = new Intl.Collator(undefined, { numeric: true });
-const isAmbiguous = (match: MatchedSNP) => Boolean(match.ambiguous || match.annotationSummary?.ambiguous);
-const hasAlleleAnnotation = (match: MatchedSNP) =>
-  !isAmbiguous(match) && Boolean(match.genotypeData || match.annotationSummary?.alleleCount);
-const matchApplicability = (match: MatchedSNP) =>
-  isAmbiguous(match)
-    ? "Conflicting uploaded calls"
-    : hasAlleleAnnotation(match)
-      ? "Allele or genotype annotation"
-      : "General variant information";
-const CONFLICT_REASON =
-  "This upload contains conflicting calls or coordinates for this variant. Genotype-specific interpretation has been withheld. Check the original calls before interpreting this variant.";
 
 function presentMatch(match: MatchedSNP) {
-  const fallback = getVariantPresentation(match.snpData);
+  const { geneSymbol, summary } = match.parsedData;
+  const preview = plainWikiText(summary ?? "");
+  const fallback = geneSymbol == null || !preview ? getVariantPresentation(match.snpData) : undefined;
   return {
-    gene: plainWikiText(match.parsedData.geneSymbol ?? fallback.geneSymbol ?? ""),
-    preview: plainWikiText(match.parsedData.summary ?? "") || fallback.preview,
-    repute: plainWikiText(match.parsedData.repute ?? ""),
+    gene: plainWikiText(geneSymbol ?? fallback?.geneSymbol ?? ""),
+    preview: preview || fallback?.preview,
   };
 }
 
-const SNP_EXPORT_COLUMNS: CsvColumn<MatchedSNP>[] = [
-  { header: "RSID", value: (match) => match.rsid },
-  { header: "Match Applicability", value: matchApplicability },
-  { header: "Conflict Reason", value: (match) => (isAmbiguous(match) ? CONFLICT_REASON : undefined) },
-  { header: "Gene Symbol", value: (match) => match.parsedData.geneSymbol },
-  { header: "User Genotype", value: (match) => match.genotype },
-  { header: "Called Alleles", value: (match) => (match.alleles ? JSON.stringify(match.alleles) : undefined) },
-  { header: "User REF", value: (match) => match.ref },
-  { header: "Called ALT", value: (match) => match.alt },
-  { header: "User Strand", value: (match) => match.strand },
-  { header: "Phased", value: (match) => match.phased },
-  { header: "Chromosome", value: (match) => match.chromosome },
-  { header: "Position", value: (match) => match.position },
-  { header: "SNPedia Genotype", value: (match) => (isAmbiguous(match) ? undefined : match.genotypeData?.genotype) },
-  { header: "Genotype ID", value: (match) => (isAmbiguous(match) ? undefined : match.genotypeData?.id) },
-  { header: "Magnitude", value: (match) => match.parsedData.magnitude },
-  { header: "Repute", value: (match) => parsedValue(match.parsedData.repute) },
-  { header: "Summary", value: (match) => parsedValue(match.parsedData.summary) },
-  { header: "Orientation", value: (match) => parsedValue(match.parsedData.orientation) },
-  { header: "Stabilized Orientation", value: (match) => parsedValue(match.parsedData.stabilizedOrientation) },
+function matchRepute(match: MatchedSNP) {
+  const repute = match.genotypeData ? extractSnpediaFields(match.genotypeData.content).repute : match.parsedData.repute;
+  return plainWikiText(repute ?? "");
+}
+
+interface MatchRow {
+  key: string;
+  match: MatchedSNP;
+  finding: FindingInterpretation;
+  interest: ReturnType<typeof getMatchInterest>;
+}
+
+const SNP_EXPORT_COLUMNS: CsvColumn<MatchRow>[] = [
+  { header: "RSID", value: ({ match }) => match.rsid },
+  { header: "Review Priority", value: ({ finding }) => finding.label },
+  { header: "Why It Matters", value: ({ finding }) => finding.reason },
+  { header: "Match Applicability", value: ({ finding }) => finding.matchLabel },
+  { header: "Evidence Support", value: ({ finding }) => finding.evidenceLabel },
+  { header: "Evidence Context", value: ({ finding }) => finding.evidenceDetail },
+  { header: "Suggested Next Step", value: ({ finding }) => finding.nextStep },
+  { header: "Interpretation Limits", value: ({ finding }) => finding.limitations.join("; ") },
+  { header: "Gene Symbol", value: ({ match }) => match.parsedData.geneSymbol },
+  { header: "User Genotype", value: ({ match }) => match.genotype },
+  { header: "Called Alleles", value: ({ match }) => (match.alleles ? JSON.stringify(match.alleles) : undefined) },
+  { header: "User REF", value: ({ match }) => match.ref },
+  { header: "Called ALT", value: ({ match }) => match.alt },
+  { header: "User Strand", value: ({ match }) => match.strand },
+  { header: "Phased", value: ({ match }) => match.phased },
+  { header: "Chromosome", value: ({ match }) => match.chromosome },
+  { header: "Position", value: ({ match }) => match.position },
+  { header: "SNPedia Genotype", value: ({ match }) => match.genotypeData?.genotype },
+  { header: "Genotype ID", value: ({ match }) => match.genotypeData?.id },
+  { header: "Magnitude", value: ({ interest }) => interest.value },
+  { header: "Magnitude Scope", value: ({ interest }) => interest.label },
+  { header: "Repute", value: ({ match }) => matchRepute(match) },
+  { header: "Summary", value: ({ match }) => parsedValue(match.parsedData.summary) },
+  { header: "Orientation", value: ({ match }) => parsedValue(match.parsedData.orientation) },
+  { header: "Stabilized Orientation", value: ({ match }) => parsedValue(match.parsedData.stabilizedOrientation) },
   {
     header: "SNPedia URL",
-    value: (match) =>
+    value: ({ match }) =>
       match.snpData.referenceSource ? "" : `https://www.snpedia.com/index.php/${encodeURIComponent(match.rsid)}`,
   },
-  { header: "Genome Build", value: (match) => match.assembly },
+  { header: "Genome Build", value: ({ match }) => match.assembly },
   {
     header: "Reference Sources",
-    value: (match) => match.annotationSummary?.sources.map((source) => ANNOTATION_SOURCE_NAMES[source]).join("; "),
+    value: ({ match }) => match.annotationSummary?.sources.map((source) => ANNOTATION_SOURCE_NAMES[source]).join("; "),
   },
-  { header: "Reference Annotations", value: (match) => match.annotationSummary?.count },
-  { header: "Confirmed Allele Matches", value: (match) => match.annotationSummary?.alleleCount },
-  { header: "Unresolved Matches", value: (match) => match.annotationSummary?.unresolvedCount },
+  { header: "Reference Annotations", value: ({ match }) => match.annotationSummary?.count },
+  { header: "Confirmed Allele Matches", value: ({ match }) => match.annotationSummary?.alleleCount },
+  { header: "Unresolved Matches", value: ({ match }) => match.annotationSummary?.unresolvedCount },
 ];
+
+const hasAlleleAnnotation = (match: MatchedSNP) =>
+  !match.ambiguous &&
+  !match.annotationSummary?.ambiguous &&
+  Boolean(match.genotypeData || match.annotationSummary?.alleleCount);
 
 export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision }: ResultsDisplayProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("snps");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [onlyWithGenotype, setOnlyWithGenotype] = useState(false);
-  const [sortMode, setSortMode] = useState<SortMode>("magnitude");
+  const [sortMode, setSortMode] = useState<SortMode>("priority");
+  const [reviewFilter, setReviewFilter] = useState<ReviewPriority | "all">("all");
   const searchRef = useRef<HTMLInputElement>(null);
   const detailRef = useRef<HTMLHeadingElement>(null);
   const detailPaneRef = useRef<HTMLDivElement>(null);
-  const matchRows = useMemo(() => createMatchRows(matches), [matches]);
+  const matchRows = useMemo<MatchRow[]>(
+    () =>
+      createMatchRows(matches).map((row) => ({
+        ...row,
+        finding: getMatchInterpretation(row.match),
+        interest: getMatchInterest(row.match),
+      })),
+    [matches],
+  );
+  const reviewCounts = useMemo(() => {
+    const counts: Record<ReviewPriority, number> = { review: 0, research: 0, context: 0 };
+    for (const row of matchRows) counts[row.finding.priority]++;
+    return counts;
+  }, [matchRows]);
   const variantCount = useMemo(() => countMatchVariants(matches), [matches]);
   const annotatedCount = useMemo(() => countMatchVariants(matches, hasAlleleAnnotation), [matches]);
 
-  const filteredRows = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
-    return matchRows
-      .filter(({ match }) => {
-        if (onlyWithGenotype && !hasAlleleAnnotation(match)) return false;
-        return (
-          !term ||
-          [
-            match.rsid,
-            match.genotype,
-            match.parsedData.geneSymbol,
-            match.parsedData.summary,
-            match.snpData.content,
-            match.genotypeData?.content,
-            match.annotationSummary?.sources.join(" "),
-          ].some((value) => value?.toLowerCase().includes(term))
-        );
-      })
-      .sort(({ match: a }, { match: b }) => {
-        const byId = rsidCollator.compare(a.rsid, b.rsid);
-        return sortMode === "rsid" ? byId : (b.parsedData.magnitude ?? -1) - (a.parsedData.magnitude ?? -1) || byId;
-      });
-  }, [matchRows, searchTerm, onlyWithGenotype, sortMode]);
+  const sortedRows = useMemo(() => {
+    return [...matchRows].sort((a, b) => {
+      if (sortMode === "priority" && a.finding.sortRank !== b.finding.sortRank) {
+        return a.finding.sortRank - b.finding.sortRank;
+      }
+      if (sortMode !== "rsid") {
+        const byInterest = (b.interest.value ?? -1) - (a.interest.value ?? -1);
+        if (byInterest) return byInterest;
+      }
+      return rsidCollator.compare(a.match.rsid, b.match.rsid);
+    });
+  }, [matchRows, sortMode]);
 
-  const selectedSNP = filteredRows.find((row) => row.key === selectedId)?.match;
-  const selectedAmbiguous = Boolean(selectedSNP && isAmbiguous(selectedSNP));
+  const term = searchTerm.trim().toLowerCase();
+  const filteredRows = useMemo(() => {
+    if (!term && !onlyWithGenotype && reviewFilter === "all") return sortedRows;
+    const includesTerm = (value?: string) => value?.toLowerCase().includes(term);
+    return sortedRows.filter(({ match, finding }) => {
+      if (reviewFilter !== "all" && finding.priority !== reviewFilter) return false;
+      if (onlyWithGenotype && !hasAlleleAnnotation(match)) return false;
+      return (
+        !term ||
+        includesTerm(match.rsid) ||
+        includesTerm(match.genotype) ||
+        includesTerm(match.parsedData.geneSymbol) ||
+        includesTerm(match.parsedData.summary) ||
+        includesTerm(match.snpData.content) ||
+        includesTerm(match.genotypeData?.content) ||
+        includesTerm(match.annotationSummary?.sources.join(" ")) ||
+        includesTerm(finding.label) ||
+        includesTerm(finding.reason) ||
+        includesTerm(finding.evidenceLabel)
+      );
+    });
+  }, [sortedRows, term, onlyWithGenotype, reviewFilter]);
+
+  const selectedRow = selectedId === null ? undefined : filteredRows.find((row) => row.key === selectedId);
+  const selectedSNP = selectedRow?.match;
   const selectedPresentation = selectedSNP ? presentMatch(selectedSNP) : undefined;
   const annotationDetails = useQuery({
     queryKey: [
       "matched-annotations",
       selectedSNP ? userCallIdentity(selectedSNP) : null,
       referenceRevision,
-      selectedAmbiguous,
+      Boolean(selectedSNP?.ambiguous || selectedSNP?.annotationSummary?.ambiguous),
     ],
     enabled: Boolean(selectedSNP?.annotationSummary?.count),
-    queryFn: () => workerApi.getMatchedAnnotations(selectedSNP!, selectedAmbiguous),
+    queryFn: () =>
+      workerApi.getMatchedAnnotations(
+        selectedSNP!,
+        Boolean(selectedSNP?.ambiguous || selectedSNP?.annotationSummary?.ambiguous),
+      ),
     retry: false,
   });
 
@@ -137,21 +208,20 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
     if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
     if (selectedSNP) {
       detailRef.current?.focus({ preventScroll: true });
-      if (window.matchMedia("(max-width: 1023px)").matches) {
-        detailPaneRef.current?.scrollIntoView({ block: "nearest" });
-      }
+      detailPaneRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [selectedSNP]);
 
   const clearFilters = () => {
     setSearchTerm("");
     setOnlyWithGenotype(false);
+    setReviewFilter("all");
     setSelectedId(null);
     searchRef.current?.focus();
   };
 
   const itemContent = (index: number) => {
-    const { match, key } = filteredRows[index];
+    const { match, key, finding, interest } = filteredRows[index];
     const presentation = presentMatch(match);
     const isSelected = selectedId === key;
 
@@ -182,18 +252,20 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
             {match.genotype.toUpperCase()}
           </span>
         </div>
+        <div className="mt-2.5">
+          <ReviewBadge finding={finding} />
+        </div>
         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">
           {presentation.preview || "Explore the available reference evidence for this variant."}
         </p>
+        <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">{finding.reason}</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-slate-500">
-          {match.parsedData.magnitude !== undefined && (
+          {interest.value !== undefined && (
             <span title="SNPedia's editorial measure of interest; not a probability or risk score.">
-              Magnitude <span className="text-slate-800">{match.parsedData.magnitude}</span>
+              {interest.label} <span className="text-slate-800">{interest.value}</span>
             </span>
           )}
-          <span className={isAmbiguous(match) ? "font-semibold text-amber-800" : undefined}>
-            {matchApplicability(match)}
-          </span>
+          <span>{finding.matchLabel}</span>
           {match.annotationSummary && (
             <span>{match.annotationSummary.sources.map((source) => ANNOTATION_SOURCE_NAMES[source]).join(" · ")}</span>
           )}
@@ -239,12 +311,13 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
 
       {viewMode === "snps" || genosets.length === 0 ? (
         <>
-          <div className={twMerge("surface-panel p-5 sm:p-6", selectedSNP && "hidden lg:block")}>
+          <div className={twMerge("surface-panel p-4 sm:p-5", selectedSNP && "hidden lg:block")}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="section-label mb-2">Your DNA, in context</p>
-                <h2 className="text-2xl font-semibold tracking-tight text-slate-950">Your variant matches</h2>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                <h2 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
+                  What deserves your attention?
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
                   <span className="font-medium text-slate-700">{variantCount.toLocaleString()}</span>{" "}
                   {variantCount === 1 ? "variant" : "variants"} in your enabled references ·{" "}
                   {annotatedCount.toLocaleString()} with an allele or genotype annotation
@@ -252,15 +325,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
               </div>
               <button
                 type="button"
-                onClick={() =>
-                  downloadCsvFile(
-                    "snp-matches.csv",
-                    buildCsv(
-                      filteredRows.map(({ match }) => match),
-                      SNP_EXPORT_COLUMNS,
-                    ),
-                  )
-                }
+                onClick={() => downloadCsvFile("snp-matches.csv", buildCsv(filteredRows, SNP_EXPORT_COLUMNS))}
                 disabled={filteredRows.length === 0}
                 className="secondary-button"
               >
@@ -270,7 +335,55 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                 </span>
               </button>
             </div>
-            <div className="mt-5">
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <p className="text-xs font-medium text-slate-500">Review groups · matching records</p>
+              <button
+                type="button"
+                aria-pressed={reviewFilter === "all"}
+                onClick={() => {
+                  setReviewFilter("all");
+                  setSelectedId(null);
+                }}
+                className="filter-chip"
+              >
+                All records
+              </button>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-2" aria-label="Filter by review priority">
+              {REVIEW_GROUPS.map((group) => (
+                <button
+                  key={group.priority}
+                  type="button"
+                  aria-pressed={reviewFilter === group.priority}
+                  onClick={() => {
+                    setReviewFilter(reviewFilter === group.priority ? "all" : group.priority);
+                    setSelectedId(null);
+                  }}
+                  className={twMerge(
+                    "min-w-0 cursor-pointer rounded-lg border p-2.5 text-left transition-colors hover:bg-slate-50 sm:p-3",
+                    reviewFilter === group.priority
+                      ? "border-brand-500 bg-brand-50 ring-1 ring-brand-500"
+                      : "border-slate-200 bg-white",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className={`size-2 shrink-0 rounded-full ${group.color}`} aria-hidden="true" />
+                    <span className="order-3 w-full text-[11px] font-semibold text-slate-800 sm:order-none sm:w-auto sm:text-xs">
+                      {group.title}
+                    </span>
+                    <span className="ml-auto text-lg font-semibold tabular-nums text-slate-900">
+                      {reviewCounts[group.priority].toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="mt-1 hidden pl-4 text-[11px] text-slate-500 sm:block">{group.description}</p>
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[11px] leading-5 text-slate-500">
+              This file and enabled references only. No flagged findings does not rule out a condition.
+            </p>
+            <ReviewGuide />
+            <div className="mt-3">
               <div className="flex flex-col gap-3 sm:flex-row">
                 <div className="relative flex-1">
                   <svg
@@ -303,11 +416,12 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                   onChange={(event) => setSortMode(event.target.value as SortMode)}
                   className="field-control sm:w-52"
                 >
-                  <option value="magnitude">Magnitude: high to low</option>
+                  <option value="priority">Review priority</option>
+                  <option value="magnitude">SNPedia interest: high to low</option>
                   <option value="rsid">Variant ID</option>
                 </select>
               </div>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
                   <input
                     type="checkbox"
@@ -349,7 +463,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                   </h3>
                   <p className="mt-2 max-w-64 text-sm leading-relaxed text-slate-500">
                     {matches.length
-                      ? "Try a different keyword or include variants without genotype annotations."
+                      ? "Try another review group, change your keyword, or clear the filters."
                       : "No variants in this file match the currently enabled reference datasets."}
                   </p>
                   {matches.length > 0 && (
@@ -400,16 +514,9 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                       </a>
                     )}
                   </div>
-                  {selectedAmbiguous && (
-                    <section
-                      aria-label="Conflicting uploaded calls"
-                      className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950"
-                    >
-                      <h4 className="text-sm font-semibold">Conflicting uploaded calls</h4>
-                      <p className="mt-2 text-sm leading-6">{CONFLICT_REASON}</p>
-                    </section>
-                  )}
-                  <p className="mt-5 text-lg leading-relaxed text-slate-800">
+                  {selectedRow && <FindingSummary finding={selectedRow.finding} />}
+                  <p className="section-label mt-6">Source summary</p>
+                  <p className="mt-2 text-base leading-relaxed text-slate-800">
                     {selectedPresentation.preview ||
                       "No summary is available for this variant. Explore the research notes below."}
                   </p>
@@ -420,9 +527,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                     )}
                   >
                     <div className="bg-brand-50 p-3.5">
-                      <dt className="text-[11px] font-medium text-brand-700">
-                        {selectedAmbiguous ? "Uploaded genotype" : "Your genotype"}
-                      </dt>
+                      <dt className="text-[11px] font-medium text-brand-700">Your genotype</dt>
                       <dd className="mt-1 break-all font-mono text-lg font-semibold text-brand-700">
                         {selectedSNP.genotype.toUpperCase()}
                       </dd>
@@ -439,15 +544,15 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                           className="bg-white p-3.5"
                           title="SNPedia's editorial measure of interest; not a probability or risk score."
                         >
-                          <dt className="text-[11px] font-medium text-slate-500">Magnitude</dt>
+                          <dt className="text-[11px] font-medium text-slate-500">{selectedRow?.interest.label}</dt>
                           <dd className="mt-1 text-sm font-semibold text-slate-800">
-                            {selectedSNP.parsedData.magnitude ?? "Not rated"}
+                            {selectedRow?.interest.value ?? "Not rated"}
                           </dd>
                         </div>
                         <div className="bg-white p-3.5">
                           <dt className="text-[11px] font-medium text-slate-500">SNPedia repute</dt>
                           <dd className="mt-1 break-words text-sm font-semibold capitalize text-slate-800">
-                            {selectedPresentation.repute || "Not listed"}
+                            {matchRepute(selectedSNP) || "Not listed"}
                           </dd>
                         </div>
                       </>
@@ -463,7 +568,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                       <p className="mt-2 break-all font-mono">{selectedSNP.rsid}</p>
                     </details>
                   )}
-                  {!selectedAmbiguous && selectedSNP.genotypeData?.content ? (
+                  {selectedSNP.genotypeData?.content ? (
                     <section className="border-t border-slate-200 pt-5">
                       <h4 className="mb-4 text-sm font-semibold text-slate-900">About your genotype</h4>
                       <p className="mb-4 text-xs text-slate-500">SNPedia record: {selectedSNP.genotypeData.id}</p>
@@ -500,14 +605,15 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                     ↗
                   </div>
                   <h3 className="text-xl font-semibold tracking-tight text-slate-800">
-                    A closer look at your variants
+                    Start with what matters to you
                   </h3>
                   <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-500">
-                    Select a result to explore your genotype, a readable summary, and the underlying research.
+                    Select a finding to see why it is in this group, how well the evidence matches your call, and a
+                    useful next step.
                   </p>
                   <p className="mt-6 max-w-xs text-xs leading-relaxed text-slate-400">
-                    Magnitude reflects SNPedia’s level of interest in a finding. It is not a probability or a personal
-                    risk score.
+                    Review priority is a reading guide. Clinical importance depends on the finding, evidence, and your
+                    health context.
                   </p>
                 </div>
               )}

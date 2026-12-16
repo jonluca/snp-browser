@@ -1,13 +1,12 @@
 import { expose } from "comlink";
 import initSqlJs, { type Database, type SqlJsStatic } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm-browser.wasm?url";
-import type { UserGenotype, MatchedSNP, ParseResult, GenosetRecord, MatchedGenoset, SNPRecord } from "../types/snp";
+import type { UserGenotype, MatchedSNP, ParseResult, MatchedGenoset, SNPRecord } from "../types/snp";
 import { parserRegistry } from "../parsers";
 import { parseFileWithDetection, parseFileBlobWithDetection } from "./fileParsing";
-import { extractSnpediaFields } from "../utils/snpediaFields";
+import { matchGenosets } from "./genosetMatching";
 import { matchSNPsInBatches } from "./snpMatching";
 import { searchSNPs, type SNPSearchFilters } from "./snpSearch";
-import { prepareReferenceColumns } from "./referenceColumns";
 import { ReferenceStore } from "./referenceStore";
 import { mergeReferenceMatches } from "./referenceMatching";
 import type { ReferenceDownloadProgress } from "../types/annotations";
@@ -15,7 +14,7 @@ import type { ReferenceLocation } from "./referenceQueries";
 import { analyzeTraits } from "../utils/traitAnalysis";
 import { analyzeHaplogroups } from "../utils/haplogroupAnalysis";
 import { buildSnpediaGeneHints } from "./snpediaGeneHints";
-import type { ImportProgress } from "../types/progress";
+import type { ImportProgress, MatchProgress } from "../types/progress";
 
 let sqlModulePromise: Promise<SqlJsStatic> | null = null;
 function getSqlModule(): Promise<SqlJsStatic> {
@@ -86,19 +85,14 @@ async function readCachedDatabase(dbPath: string): Promise<Uint8Array | null> {
   }
 }
 
-async function writeDatabaseCache(dbPath: string, dbBuffer: Uint8Array): Promise<void> {
+async function writeDatabaseCache(dbPath: string, dbBuffer: Uint8Array<ArrayBuffer>): Promise<void> {
   if (!("caches" in globalThis)) {
     return;
   }
 
-  const cacheBuffer = dbBuffer.buffer.slice(
-    dbBuffer.byteOffset,
-    dbBuffer.byteOffset + dbBuffer.byteLength,
-  ) as ArrayBuffer;
-
   try {
     const cache = await caches.open(DB_CACHE_NAME);
-    await cache.put(dbPath, new Response(cacheBuffer, { headers: { "content-type": "application/vnd.sqlite3" } }));
+    await cache.put(dbPath, new Response(dbBuffer, { headers: { "content-type": "application/vnd.sqlite3" } }));
   } catch (error) {
     console.warn("Unable to cache database:", error);
   }
@@ -128,6 +122,7 @@ async function fetchDatabase(dbPath: string, onProgress: (progress: number) => v
 
   const chunks: Uint8Array[] = [];
   let receivedLength = 0;
+  let lastProgress = 30;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -138,8 +133,11 @@ async function fetchDatabase(dbPath: string, onProgress: (progress: number) => v
 
     if (total > 0) {
       // Progress from 30% to 80% during download.
-      const downloadProgress = 30 + (receivedLength / total) * 50;
-      onProgress(downloadProgress);
+      const downloadProgress = 30 + Math.min(50, Math.round((receivedLength / total) * 50));
+      if (downloadProgress !== lastProgress) {
+        onProgress(downloadProgress);
+        lastProgress = downloadProgress;
+      }
     }
   }
 
@@ -155,84 +153,6 @@ async function fetchDatabase(dbPath: string, onProgress: (progress: number) => v
   void writeDatabaseCache(dbPath, dbBuffer);
 
   return dbBuffer;
-}
-
-/**
- * Matches genosets based on matched SNPs
- * A genoset matches if its content references any of the matched genotype IDs
- */
-async function matchGenosets(
-  database: Database,
-  matchedSNPs: MatchedSNP[],
-  onProgress: (current: number, total: number) => void,
-): Promise<MatchedGenoset[]> {
-  const matchedGenosets: MatchedGenoset[] = [];
-
-  // Build a map of genotype IDs to matched SNPs for quick lookup
-  const genotypeIdToMatch = new Map<string, MatchedSNP>();
-  matchedSNPs.forEach((match) => {
-    if (match.genotypeData) {
-      genotypeIdToMatch.set(match.genotypeData.id, match);
-    }
-  });
-
-  // Get all genosets (IDs start with "gs")
-  const query = `SELECT id, content, scraped_at FROM genosets`;
-
-  try {
-    const stmt = database.prepare(query);
-    const allGenosets: GenosetRecord[] = [];
-
-    while (stmt.step()) {
-      const row = stmt.getAsObject();
-      allGenosets.push({
-        id: row.id as string,
-        content: row.content as string,
-        scraped_at: row.scraped_at as string | undefined,
-      });
-    }
-    stmt.free();
-
-    // Check each genoset for matching genotype IDs
-    allGenosets.forEach((genoset, index) => {
-      const matchingGenotypes: MatchedSNP[] = [];
-
-      // Search genoset content for genotype IDs
-      // Genotype IDs are in format like rsXXXXXX(Y;Y) or similar
-      genotypeIdToMatch.forEach((matchedSNP, genotypeId) => {
-        // Check if this genotype ID appears in the genoset content
-        if (genoset.content.toLowerCase().includes(genotypeId.toLowerCase())) {
-          matchingGenotypes.push(matchedSNP);
-        }
-      });
-
-      // Only include genosets that have at least one matching genotype
-      if (matchingGenotypes.length > 0) {
-        const snpediaFields = extractSnpediaFields(genoset.content);
-
-        matchedGenosets.push({
-          genoset,
-          matchedGenotypes: matchingGenotypes,
-          parsedData: {
-            id: genoset.id,
-            rawContent: genoset.content,
-            magnitude: snpediaFields.magnitude,
-            repute: snpediaFields.repute,
-            summary: snpediaFields.summary,
-          },
-        });
-      }
-
-      // Report progress
-      if (index % 100 === 0 || index === allGenosets.length - 1) {
-        onProgress(index + 1, allGenosets.length);
-      }
-    });
-  } catch (error) {
-    console.error("Error matching genosets:", error);
-  }
-
-  return matchedGenosets;
 }
 
 /**
@@ -278,6 +198,20 @@ const workerApi = {
     result.haplogroups = analyzeHaplogroups(result.genotypes);
     report({ stage: "preparing" });
     return result;
+  },
+
+  // The UI can display summaries while matching. Keep the original calls in
+  // this invocation so the UI never has to clone the upload back to the worker.
+  async analyzeFile(
+    file: File,
+    onStatus: (progress: ImportProgress) => void,
+    onParsed: (result: ParseResult & { detectedFormat?: string }) => Promise<void>,
+    onMatchProgress: (progress: MatchProgress) => void,
+  ): Promise<{ matches: MatchedSNP[]; genosets: MatchedGenoset[] }> {
+    const result = await workerApi.parseFileBlob(file, undefined, undefined, onStatus);
+    await onParsed(result);
+    if (!result.genotypes.length) return { matches: [], genosets: [] };
+    return workerApi.matchSNPs(result.genotypes, onMatchProgress);
   },
 
   /**
@@ -336,7 +270,6 @@ const workerApi = {
       // Create database instance
       db = new SQL.Database(dbBuffer);
       snpsTableColumns = loadTableColumns(db, "snps");
-      prepareReferenceColumns(db, snpsTableColumns);
 
       onProgress(100);
     } catch (error) {
@@ -365,40 +298,48 @@ const workerApi = {
     return { totalSNPs: 0 };
   },
 
-  /**
-   * Matches user genotypes against the loaded database
-   */
+  // Keep matches in this worker until genosets are checked. Sending the whole
+  // result once also preserves shared SNP objects inside the genoset results.
   async matchSNPs(
     genotypes: UserGenotype[],
-    onProgress: (current: number, total: number) => void,
-  ): Promise<MatchedSNP[]> {
+    onProgress: (progress: MatchProgress) => void,
+  ): Promise<{ matches: MatchedSNP[]; genosets: MatchedGenoset[] }> {
     await referenceInitialization?.catch(() => undefined);
+    let lastPercent = -1;
+    const report = (percent: number) => {
+      const current = Math.floor(percent);
+      if (current === lastPercent) return;
+      lastPercent = current;
+      onProgress({ stage: "matches", current, total: 100, unit: "percent" });
+    };
     const snpediaMatches = db
       ? await matchSNPsInBatches(db, snpsTableColumns, genotypes, (current, total) =>
-          onProgress(Math.round((current / Math.max(total, 1)) * genotypes.length * 0.7), genotypes.length),
+          report((70 * current) / Math.max(total, 1)),
         )
       : [];
     const { summaries } = await referenceStore.match(
       genotypes,
-      (current, total) =>
-        onProgress(Math.round(genotypes.length * (0.7 + (0.3 * current) / Math.max(total, 1))), genotypes.length),
+      (current, total) => report(70 + (30 * current) / Math.max(total, 1)),
       true,
       buildSnpediaGeneHints(snpediaMatches),
     );
-    onProgress(genotypes.length, genotypes.length);
-    return mergeReferenceMatches(genotypes, snpediaMatches, summaries);
-  },
-
-  /**
-   * Matches genosets based on matched SNPs
-   */
-  async matchGenosets(
-    matchedSNPs: MatchedSNP[],
-    onProgress: (current: number, total: number) => void,
-  ): Promise<MatchedGenoset[]> {
-    if (!db) return [];
-
-    return matchGenosets(db, matchedSNPs, onProgress);
+    report(100);
+    // Alias resolution can suppress conflicting genotype evidence. Only the
+    // final merged results may contribute to a genoset.
+    const matches = mergeReferenceMatches(genotypes, snpediaMatches, summaries);
+    let genosets: MatchedGenoset[] = [];
+    if (db) {
+      onProgress({ stage: "genosets" });
+      try {
+        genosets = matchGenosets(db, matches, (current, total) =>
+          onProgress({ stage: "genosets", current, total, unit: "genosets" }),
+        );
+      } catch (error) {
+        // Older databases can lack a genosets table.
+        console.error("Error matching genosets:", error);
+      }
+    }
+    return { matches, genosets };
   },
 
   /**

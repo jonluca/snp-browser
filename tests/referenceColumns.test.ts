@@ -96,3 +96,33 @@ test("a failed backfill rolls back schema changes and leaves the columns set unc
     "scraped_at",
   ]);
 });
+
+test("browsing legacy pages derives the same coordinates without rewriting the table", () => {
+  const { database, columns } = fixture();
+  const before = searchSNPs(database, columns, { offset: 1, limit: 2 });
+  expect(before.results.map((row) => [row.chromosome, row.position])).toEqual([
+    ["X", "00042"],
+    ["MT", "678"],
+  ]);
+  expect(columns.has("chromosome")).toBe(false);
+  expect(database.exec("PRAGMA table_info(snps)")[0].values).toHaveLength(3);
+
+  const narrowed = searchSNPs(database, columns, { searchTerm: "rs2", chromosome: "X" });
+  expect(narrowed.results).toEqual([before.results[0]]);
+  expect(searchSNPs(database, columns, { searchTerm: "rs2", chromosome: "1" }).total).toBe(0);
+  expect(columns.has("chromosome")).toBe(false);
+
+  const filtered = searchSNPs(database, columns, { chromosome: "X" });
+  expect(filtered.results).toEqual([before.results[0]]);
+  expect(searchSNPs(database, columns, { offset: 1, limit: 2 })).toEqual(before);
+});
+
+test("partial schemas keep stored nulls when adding coordinates to a page", () => {
+  const { database, columns } = fixture(", chromosome TEXT");
+  columns.add("chromosome");
+  const row = searchSNPs(database, columns, { searchTerm: "rs1" }).results[0];
+  expect(row.chromosome).toBeNull();
+  expect(row.position).toBe("12345");
+  expect(searchSNPs(database, columns, { chromosome: "1" }).total).toBe(0);
+  expect(columns.has("position")).toBe(false);
+});

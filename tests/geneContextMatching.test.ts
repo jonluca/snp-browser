@@ -221,6 +221,7 @@ describe("downloaded gene context packs", () => {
         unresolvedCount: 0,
         sources: [source],
       });
+      expect(full.summaries.get("rs100")!.interpretation?.clinvarPathogenic).toBeUndefined();
       expect(compact.summaries).toEqual(full.summaries);
       expect(compact.evidence.size).toBe(0);
       expect(details.evidence).toEqual(full.evidence);
@@ -307,6 +308,7 @@ describe("downloaded gene context packs", () => {
     const full = await store.match([user()], () => {}, false, new Map([["rs100", ["TEST1"]]]));
     expect(full.evidence.get("rs100")!.map((row) => row.id)).toEqual([gene.id]);
     expect(full.summaries.get("rs100")!.alleleCount).toBe(0);
+    expect(full.summaries.get("rs100")!.interpretation?.clinvarPathogenic).toBeUndefined();
     expect(networkRequests).toEqual([]);
   });
 
@@ -317,7 +319,7 @@ describe("downloaded gene context packs", () => {
       const full = await store.match([user()], () => {}, false, new Map([["rs100", ["TEST1"]]]));
       expect(full.evidence.get("rs100")![0].matchType).toBe("gene");
       expect(full.evidence.get("rs100")![0].matchReason).toContain("drug-response phenotype has not been inferred");
-      expect(full.summaries.get("rs100")!).toMatchObject({ alleleCount: 0 });
+      expect(full.summaries.get("rs100")!).toMatchObject({ alleleCount: 0, interpretation: { geneDrugContext: true } });
       expect(networkRequests).toEqual([]);
     },
   );

@@ -15,7 +15,7 @@ import type { ParseResult, MatchedSNP, MatchedGenoset } from "./types/snp";
 import { DB_URL } from "./constants.ts";
 import { useAnalysisProgress } from "./hooks/useAnalysisProgress";
 import { ProcessingProgress } from "./components/ProcessingProgress";
-import type { ImportProgress } from "./types/progress";
+import type { ImportProgress, MatchProgress } from "./types/progress";
 
 type AppMode = "upload" | "browse" | "references";
 
@@ -36,7 +36,6 @@ function App() {
   const [matches, setMatches] = useState<MatchedSNP[] | null>(null);
   const [genosets, setGenosets] = useState<MatchedGenoset[] | null>(null);
   const [isMatching, setIsMatching] = useState(false);
-  const [isMatchingGenosets, setIsMatchingGenosets] = useState(false);
   const [matchError, setMatchError] = useState<Error | null>(null);
   const [analyzedReferenceRevision, setAnalyzedReferenceRevision] = useState(0);
 
@@ -47,13 +46,11 @@ function App() {
     finish: finishProgress,
   } = useAnalysisProgress();
   // Background database updates only belong to an analysis while it is waiting for the reference.
-  const progressPhaseRef = useRef<"database" | "parse" | "snps" | "genosets" | null>(null);
+  const progressPhaseRef = useRef<"database" | "parse" | "matching" | null>(null);
   const dbLoadProgressRef = useRef(0);
   const dbLoadPromiseRef = useRef<Promise<void> | null>(null);
 
-  // Use separate workers so uploads can be parsed while the database worker is loading SQLite.
   const { api: workerApi, isReady: isWorkerReady, error: workerError } = useSNPMatcherWorker();
-  const { api: parserWorkerApi, isReady: isParserWorkerReady, error: parserWorkerError } = useSNPMatcherWorker();
   const references = useReferenceLibrary(workerApi, mode === "references");
 
   // Load database when worker is ready
@@ -109,47 +106,20 @@ function App() {
     };
   }, [isWorkerReady, workerApi, updateProgress]);
 
-  const handleFileSelect = useCallback(
-    async (file: File) => {
-      if (!workerApi || !parserWorkerApi || processingRef.current) return;
-      processingRef.current = true;
-      setFileName(file.name);
-      setParseResult(null);
-      setMatches(null);
-      setGenosets(null);
-      queryClient.removeQueries({ queryKey: ["matched-annotations"] });
+  const onMatchProgress = useCallback(
+    (progress: MatchProgress) => {
+      if (progressPhaseRef.current === "matching") updateProgress(progress);
+    },
+    [updateProgress],
+  );
 
-      try {
-        // Parse file in worker thread with progress reporting
-        progressPhaseRef.current = "parse";
-        setIsParsing(true);
-        startProgress({ stage: "reading" });
-        setMatchError(null);
-
-        const result = await parserWorkerApi.parseFileBlob(
-          file,
-          undefined,
-          undefined,
-          proxy((progress: ImportProgress) => {
-            if (progressPhaseRef.current === "parse") updateProgress(progress);
-          }),
-        );
-
-        setParseResult(result);
-        setDetectedFormat(result.detectedFormat || null);
-        setIsParsing(false);
-
-        if (result.report && result.genotypes.length === 0) {
-          setResultView("report");
-          setMatches([]);
-          setGenosets([]);
-          progressPhaseRef.current = null;
-          processingRef.current = false;
-          finishProgress();
-          return;
-        }
-        setResultView("suggestions");
-        if (result.genotypes.length === 0) {
+  const onParsed = useCallback(
+    async (result: ParseResult & { detectedFormat?: string }) => {
+      setParseResult(result);
+      setDetectedFormat(result.detectedFormat || null);
+      setResultView(result.report && !result.genotypes.length ? "report" : "suggestions");
+      if (!result.genotypes.length) {
+        if (!result.report) {
           setMatchError(
             new Error(
               result.errors[0] ||
@@ -159,70 +129,70 @@ function App() {
                   : "No valid genotype data found in file"),
             ),
           );
-          progressPhaseRef.current = null;
-          processingRef.current = false;
-          finishProgress();
-          return;
         }
+        return;
+      }
 
-        // Match SNPs using worker
-        setIsMatching(true);
+      setIsParsing(false);
+      setIsMatching(true);
+      progressPhaseRef.current = "database";
+      updateProgress({ stage: "database", current: dbLoadProgressRef.current, total: 100, unit: "percent" });
+      // Parsing can finish during the download. Let the worker continue even
+      // when SNPedia is unavailable so independently cached packs still work.
+      await dbLoadPromiseRef.current?.catch(() => undefined);
+      progressPhaseRef.current = "matching";
+      updateProgress({ stage: "matches" });
+    },
+    [updateProgress],
+  );
 
-        progressPhaseRef.current = "database";
-        updateProgress({ stage: "database", current: dbLoadProgressRef.current, total: 100, unit: "percent" });
-        if (dbLoadPromiseRef.current) {
-          // Trait analysis and independently cached references remain usable when SNPedia is unavailable.
-          await dbLoadPromiseRef.current.catch(() => undefined);
-        }
+  const handleFileSelect = useCallback(
+    async (file: File) => {
+      if (!workerApi || processingRef.current) return;
+      processingRef.current = true;
+      setFileName(file.name);
+      setParseResult(null);
+      setMatches(null);
+      setGenosets(null);
+      queryClient.removeQueries({ queryKey: ["matched-annotations"] });
 
-        progressPhaseRef.current = "snps";
-        updateProgress({ stage: "matches" });
-        const matchedSNPs = await workerApi.matchSNPs(
-          result.genotypes,
-          proxy((current: number, total: number) => {
-            if (progressPhaseRef.current !== "snps") return;
-            updateProgress({
-              stage: "matches",
-              current: total > 0 ? (current / total) * 100 : undefined,
-              total: total > 0 ? 100 : undefined,
-              unit: "percent",
-            });
+      try {
+        progressPhaseRef.current = "parse";
+        setIsParsing(true);
+        startProgress({ stage: "reading" });
+        setMatchError(null);
+        const result = await workerApi.analyzeFile(
+          file,
+          proxy((progress: ImportProgress) => {
+            if (progressPhaseRef.current === "parse") updateProgress(progress);
           }),
+          proxy(onParsed),
+          proxy(onMatchProgress),
         );
-
-        setMatches(matchedSNPs);
-        setIsMatching(false);
-
-        // Match genosets
-        setIsMatchingGenosets(true);
-
-        progressPhaseRef.current = "genosets";
-        updateProgress({ stage: "genosets" });
-        const matchedGenosets = await workerApi.matchGenosets(
-          matchedSNPs,
-          proxy((current: number, total: number) => {
-            if (progressPhaseRef.current !== "genosets") return;
-            updateProgress({ stage: "genosets", current, total, unit: "genosets" });
-          }),
-        );
-
-        progressPhaseRef.current = null;
-        setGenosets(matchedGenosets);
-        setIsMatchingGenosets(false);
+        setMatches(result.matches);
+        setGenosets(result.genosets);
         setAnalyzedReferenceRevision(references.revision);
       } catch (err) {
-        progressPhaseRef.current = null;
         console.error("Error processing file:", err);
         setMatchError(err instanceof Error ? err : new Error("Unknown error"));
+      } finally {
         setIsParsing(false);
         setIsMatching(false);
-        setIsMatchingGenosets(false);
+        finishProgress();
+        progressPhaseRef.current = null;
+        processingRef.current = false;
       }
-      finishProgress();
-      progressPhaseRef.current = null;
-      processingRef.current = false;
     },
-    [parserWorkerApi, workerApi, references.revision, queryClient, startProgress, updateProgress, finishProgress],
+    [
+      workerApi,
+      queryClient,
+      startProgress,
+      updateProgress,
+      onParsed,
+      onMatchProgress,
+      references.revision,
+      finishProgress,
+    ],
   );
 
   const refreshAnalysis = async () => {
@@ -230,41 +200,18 @@ function App() {
     processingRef.current = true;
     setIsMatching(true);
     setMatchError(null);
-    progressPhaseRef.current = "snps";
+    progressPhaseRef.current = "matching";
     startProgress({ stage: "matches" });
     try {
-      const updated = await workerApi.matchSNPs(
-        parseResult.genotypes,
-        proxy((current: number, total: number) => {
-          if (progressPhaseRef.current !== "snps") return;
-          updateProgress({
-            stage: "matches",
-            current: total > 0 ? (current / total) * 100 : undefined,
-            total: total > 0 ? 100 : undefined,
-            unit: "percent",
-          });
-        }),
-      );
-      setMatches(updated);
-      setIsMatching(false);
-      setIsMatchingGenosets(true);
-      progressPhaseRef.current = "genosets";
-      updateProgress({ stage: "genosets" });
-      const related = await workerApi.matchGenosets(
-        updated,
-        proxy((current: number, total: number) => {
-          if (progressPhaseRef.current === "genosets")
-            updateProgress({ stage: "genosets", current, total, unit: "genosets" });
-        }),
-      );
-      setGenosets(related);
+      const result = await workerApi.matchSNPs(parseResult.genotypes, proxy(onMatchProgress));
+      setMatches(result.matches);
+      setGenosets(result.genosets);
       setAnalyzedReferenceRevision(references.revision);
     } catch (error) {
       setMatchError(error instanceof Error ? error : new Error("Could not update this analysis."));
     }
     progressPhaseRef.current = null;
     setIsMatching(false);
-    setIsMatchingGenosets(false);
     processingRef.current = false;
     finishProgress();
   };
@@ -285,20 +232,12 @@ function App() {
   // Determine app state
   const hasResults = Boolean(parseResult && (parseResult.genotypes.length || parseResult.report));
   const uploadError = mode === "upload" ? matchError : null;
-  const error = workerError || parserWorkerError || uploadError || dbError;
+  const error = workerError || uploadError || dbError;
   const isFileError = Boolean(uploadError && error === uploadError && error !== dbError);
   const hasError = Boolean(error);
   const isDatabaseReady = Boolean(dbStats) && !isDbLoading && !dbError;
-  const isProcessing = isParsing || isMatching || isMatchingGenosets;
-  const canUpload =
-    Boolean(parserWorkerApi) &&
-    Boolean(workerApi) &&
-    isParserWorkerReady &&
-    isWorkerReady &&
-    !isProcessing &&
-    !references.busy &&
-    !workerError &&
-    !parserWorkerError;
+  const isProcessing = isParsing || isMatching;
+  const canUpload = Boolean(workerApi) && isWorkerReady && !isProcessing && !references.busy && !workerError;
   const isLandingView = mode === "upload" && !hasResults && !isProcessing;
   const databaseStatus = isDatabaseReady
     ? `${dbStats?.totalSNPs.toLocaleString()} SNPs ready`

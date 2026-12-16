@@ -61,7 +61,7 @@ function splitTemplateParameters(content: string): string[] {
   const start = content.indexOf("{{");
   const source = start >= 0 ? content.slice(start + 2) : content;
   const parameters: string[] = [];
-  let current = "";
+  let parameterStart = 0;
   let braceDepth = 0;
   let linkDepth = 0;
 
@@ -71,45 +71,39 @@ function splitTemplateParameters(content: string): string[] {
 
     if (char === "{" && next === "{") {
       braceDepth++;
-      current += "{{";
       index++;
       continue;
     }
 
     if (char === "}" && next === "}") {
       if (braceDepth === 0) {
-        parameters.push(current);
+        parameters.push(source.slice(parameterStart, index));
         return parameters;
       }
       braceDepth--;
-      current += "}}";
       index++;
       continue;
     }
 
     if (char === "[" && next === "[") {
       linkDepth++;
-      current += "[[";
       index++;
       continue;
     }
 
     if (char === "]" && next === "]") {
       linkDepth = Math.max(0, linkDepth - 1);
-      current += "]]";
       index++;
       continue;
     }
 
     if (char === "|" && braceDepth === 0 && linkDepth === 0) {
-      parameters.push(current);
-      current = "";
-      continue;
+      parameters.push(source.slice(parameterStart, index));
+      parameterStart = index + 1;
     }
-
-    current += char;
   }
 
+  const current = source.slice(parameterStart);
   if (current.trim()) {
     parameters.push(current);
   }
@@ -152,7 +146,10 @@ function getSourceValue(source: SnpediaSourceFields, keys: Array<keyof SnpediaSo
 }
 
 export function extractMagnitude(content: string): number | undefined {
-  const fields = extractTemplateFields(content);
+  return magnitudeFromFields(content, extractTemplateFields(content));
+}
+
+function magnitudeFromFields(content: string, fields: Map<string, string>): number | undefined {
   const templateMagnitude = getTemplateValue(fields, FIELD_ALIASES.magnitude);
   const magnitudeText = templateMagnitude ?? content.match(/magnitude[:\s=]+(\d+(?:\.\d+)?)/i)?.[1];
 
@@ -169,7 +166,7 @@ export function extractSnpediaFields(content: string, source: SnpediaSourceField
     geneSymbol:
       getSourceValue(source, ["gene", "gene_s", "clin_gene_name"]) ??
       getTemplateValue(fields, FIELD_ALIASES.geneSymbol),
-    magnitude: extractMagnitude(content),
+    magnitude: magnitudeFromFields(content, fields),
     repute: getTemplateValue(fields, FIELD_ALIASES.repute),
     summary: getTemplateValue(fields, FIELD_ALIASES.summary),
     clinicalSignificance:

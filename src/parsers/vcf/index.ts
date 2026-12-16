@@ -60,7 +60,7 @@ export class ParserVCF implements DNAParser {
   readonly metadata = METADATA;
 
   validate(content: string): ValidationResult {
-    const lines = content.split("\n").slice(0, 500);
+    const lines = content.split("\n", 500);
 
     let hasFileFormat = false;
     let hasColumnHeader = false;
@@ -501,7 +501,7 @@ export class ParserVCF implements DNAParser {
       return;
     }
 
-    const sampleFilterIndex = parts[8]?.split(":").indexOf("FT") ?? -1;
+    const sampleFilterIndex = parts[8]?.includes("FT") ? parts[8].split(":").indexOf("FT") : -1;
     const sampleFilter = sampleFilterIndex >= 0 ? parts[9]?.split(":")[sampleFilterIndex] : undefined;
     if (this.hasFailedQualityFilter(parts[6]) || this.hasFailedQualityFilter(sampleFilter)) {
       this.skipRecord(
@@ -514,7 +514,7 @@ export class ParserVCF implements DNAParser {
     const [chromosome, position, id, ref, alt] = parts;
     // Reference blocks describe an interval, not one variant. Do not manufacture
     // a call at their first base, even when a producer assigns the block an ID.
-    const hasConcreteAlt = alt.split(",").some((allele) => /^[ACGT]+$/i.test(allele));
+    const hasConcreteAlt = /(?:^|,)[ACGT]+(?:,|$)/i.test(alt);
     const referenceBlock = !hasConcreteAlt && /^(?:<NON_REF>|<\*>|\.)(?:,(?:<NON_REF>|<\*>))*$/i.test(alt);
     const blockLengthIndex = referenceBlock ? parts[8]?.split(":").indexOf("LEN") : -1;
     const blockLength =
@@ -561,17 +561,18 @@ export class ParserVCF implements DNAParser {
       return;
     }
 
-    state.genotypes.push({
+    const call: UserGenotype = {
       rsid,
       chromosome: this.normalizeChromosome(chromosome ?? ""),
       position: position ?? "",
       genotype: genotype.genotype,
       ref: ref.toUpperCase(),
-      ...(genotype.alt ? { alt: genotype.alt } : {}),
-      strand: "plus",
-      ...(genotype.phased !== undefined ? { phased: genotype.phased } : {}),
-      ...(genotype.alleles ? { alleles: genotype.alleles } : {}),
-    });
+    };
+    if (genotype.alt) call.alt = genotype.alt;
+    call.strand = "plus";
+    if (genotype.phased !== undefined) call.phased = genotype.phased;
+    if (genotype.alleles) call.alleles = genotype.alleles;
+    state.genotypes.push(call);
   }
 
   private skipRecord(state: VcfParseState, reason: string): void {
@@ -595,12 +596,11 @@ export class ParserVCF implements DNAParser {
   private hasFailedQualityFilter(filter: string | undefined): boolean {
     // Missing/unapplied filters do not establish failure. Numeric QUAL/GQ
     // thresholds are caller-specific and are not inferred by this importer.
-    return (
-      filter?.split(";").some((value) => {
-        const flag = value.trim();
-        return flag !== "" && flag !== "." && flag !== "PASS";
-      }) ?? false
-    );
+    if (!filter || filter === "." || filter === "PASS") return false;
+    return filter.split(";").some((value) => {
+      const flag = value.trim();
+      return flag !== "" && flag !== "." && flag !== "PASS";
+    });
   }
 
   private extractRsid(id: string): string | null {
@@ -624,16 +624,13 @@ export class ParserVCF implements DNAParser {
     const normalizedPosition = normalizePosition(position);
     // Preserve VCF padding and full allele sequences. Equivalent representations
     // at a different position are not silently normalized without a reference genome.
-    const alternates = [
-      ...new Set(
-        alt
-          .toUpperCase()
-          .split(",")
-          .filter((allele) => /^[ACGT]+$/.test(allele)),
-      ),
-    ].sort();
-    if (!normalizedChromosome || !normalizedPosition || !alternates.length) return null;
-    return `${assembly}:${normalizedChromosome}:${normalizedPosition}:${ref.toUpperCase()}:${alternates.join(",")}`;
+    if (!normalizedChromosome || !normalizedPosition) return null;
+    const upperAlt = alt.toUpperCase();
+    const alternates = /^[ACGT]+$/.test(upperAlt)
+      ? upperAlt
+      : [...new Set(upperAlt.split(",").filter((allele) => /^[ACGT]+$/.test(allele)))].sort().join(",");
+    if (!alternates) return null;
+    return `${assembly}:${normalizedChromosome}:${normalizedPosition}:${ref.toUpperCase()}:${alternates}`;
   }
 
   private normalizeChromosome(chromosome: string): string {
@@ -645,11 +642,21 @@ export class ParserVCF implements DNAParser {
   private parseSampleGenotype(ref: string, alt: string, format: string, sample: string): VcfGenotypeParseResult {
     if (!/^[ACGT]+$/i.test(ref))
       return { status: "unsupported", reason: "records had an ambiguous or unsupported reference sequence." };
-    const formatFields = format.split(":");
-    const sampleFields = sample.split(":");
-    const genotypeIndex = formatFields.indexOf("GT");
+    const genotypeIndex = format === "GT" || format.startsWith("GT:") ? 0 : format.split(":").indexOf("GT");
     if (genotypeIndex < 0) return { status: "unsupported", reason: "records did not contain a GT sample genotype." };
-    const genotypeField = sampleFields[genotypeIndex];
+    const genotypeField = sample.split(":", genotypeIndex + 1)[genotypeIndex];
+
+    // A diploid, biallelic SNP needs no sequence arrays or alternate-allele set.
+    if (ref.length === 1 && /^[ACGT]$/i.test(alt) && /^[01][/|][01]$/.test(genotypeField)) {
+      const first = (genotypeField[0] === "0" ? ref : alt).toLowerCase();
+      const second = (genotypeField[2] === "0" ? ref : alt).toLowerCase();
+      return {
+        status: "called",
+        genotype: first < second ? first + second : second + first,
+        alt: genotypeField.includes("1") ? alt.toUpperCase() : undefined,
+        phased: genotypeField[1] === "|",
+      };
+    }
 
     if (!genotypeField || !/^[|/]?(?:\d+|\.)(?:[|/](?:\d+|\.))*$/.test(genotypeField)) return { status: "invalid" };
 
