@@ -1,5 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpDown,
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  Database,
+  Dna,
+  Download,
+  ExternalLink,
+  Info,
+  Search,
+  SearchX,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { twMerge } from "tailwind-merge";
 import { Virtuoso } from "react-virtuoso";
 import type { Remote } from "comlink";
@@ -217,7 +234,8 @@ export function SNPBrowser({
     ).values(),
   ];
   const activeFilters = (Object.entries(filters) as [keyof Filters, string][]).filter(([, value]) => value.trim());
-  const advancedCount = activeFilters.filter(([key]) => key !== "searchTerm").length;
+  const advancedFilters = activeFilters.filter(([key]) => key !== "searchTerm");
+  const sourceName = selectedPack ? ANNOTATION_SOURCE_NAMES[selectedPack.pack.source] : "SNPedia";
   const {
     isPending: isExporting,
     error: exportError,
@@ -255,7 +273,7 @@ export function SNPBrowser({
         event.metaKey ||
         event.altKey ||
         target?.isContentEditable ||
-        target?.closest("input, textarea, select")
+        target?.closest("input, textarea, select, dialog, [role='dialog']")
       )
         return;
       event.preventDefault();
@@ -307,49 +325,43 @@ export function SNPBrowser({
 
   return (
     <section className="space-y-4" aria-label="Reference explorer">
-      <div className={twMerge("flex flex-wrap items-end justify-between gap-4", detailOpen && "hidden lg:flex")}>
-        <div>
-          <p className="section-label mb-2">{selectedPack?.pack.name ?? "SNPedia"} reference</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Explore the database</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            Find a variant, follow a gene, or explore a condition. These are reference records; your genotype is not
-            assessed in this view.
-          </p>
-        </div>
+      <div
+        className={twMerge("grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1", detailOpen && "hidden lg:grid")}
+      >
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Browse variants</h1>
         <button
           type="button"
           onClick={() => exportResults()}
           disabled={isSearching || isExporting || total === 0 || sourceExportTooLarge}
           aria-describedby={sourceExportTooLarge ? "reference-export-limit" : undefined}
-          className="secondary-button inline-flex items-center gap-2"
+          className="secondary-button inline-flex items-center justify-center gap-2 max-sm:size-10 max-sm:p-0 sm:row-span-2"
+          title={isExporting ? "Exporting…" : "Export CSV"}
         >
-          <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 fill-none stroke-current" strokeWidth="1.5">
-            <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {isExporting ? "Exporting…" : "Export CSV"}
+          <Download aria-hidden="true" className="size-4" />
+          <span className="max-sm:sr-only">{isExporting ? "Exporting…" : "Export CSV"}</span>
         </button>
+        <p className="col-span-full text-sm leading-6 text-slate-600 sm:col-span-1">
+          Explore public reference records without comparing your DNA.
+        </p>
       </div>
 
-      {sourceExportTooLarge && !detailOpen && (
-        <p id="reference-export-limit" className="text-xs leading-5 text-slate-500">
-          Source CSV exports support up to {MAX_REFERENCE_EXPORT_ROWS.toLocaleString()} records. Search for a variant,
-          gene, or apply filters to narrow these results before exporting.
-        </p>
-      )}
-
-      <div className={twMerge("surface-panel p-3 sm:p-4", detailOpen && "hidden lg:block")}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <label className="flex min-w-0 items-center gap-3 text-xs font-medium text-slate-600">
-            Dataset
+      <div className={twMerge("space-y-3 pt-1", detailOpen && "hidden lg:block")}>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(9rem,23%)_minmax(0,1fr)_auto] sm:gap-3">
+          <div className="relative min-w-0">
+            <Database
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-500"
+            />
             <select
               aria-label="Reference dataset"
-              className="field-control max-w-64 py-2 text-sm"
+              className="field-control h-11 cursor-pointer appearance-none truncate pl-10 pr-8 font-medium"
               value={referencePackId ?? ""}
               onChange={(event) => {
                 setChosenPackId(event.target.value);
                 setSortBy("relevance");
                 setSelectedId(null);
                 setDetailOpen(false);
+                if (!isExporting) resetExport();
               }}
             >
               <option value="" disabled={!snpediaReady}>
@@ -362,22 +374,74 @@ export function SNPBrowser({
                 </option>
               ))}
             </select>
-          </label>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-500"
+            />
+          </div>
+          <div className="relative col-span-full min-w-0 sm:col-span-1">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-500"
+            />
+            <input
+              ref={searchRef}
+              type="search"
+              aria-label="Search SNP database"
+              aria-keyshortcuts="/"
+              placeholder={
+                !referencePackId
+                  ? "Search by rsID, gene, or condition…"
+                  : sourceSearchMode === "variant"
+                    ? "Enter a variant ID…"
+                    : sourceSearchMode === "gene"
+                      ? "Enter a gene symbol…"
+                      : "Search all source fields…"
+              }
+              value={filters.searchTerm}
+              onChange={(event) => updateFilter("searchTerm", event.target.value)}
+              className="field-control h-11 pl-11 pr-10 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {filters.searchTerm ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                onClick={() => {
+                  updateFilter("searchTerm", "");
+                  searchRef.current?.focus();
+                }}
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            ) : (
+              <kbd
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs text-slate-500 sm:block"
+              >
+                /
+              </kbd>
+            )}
+          </div>
           <button
             type="button"
-            onClick={onManageReferences}
-            className="cursor-pointer text-xs font-semibold text-brand-700 hover:underline"
+            onClick={() => setShowFilters(!showFilters)}
+            aria-expanded={showFilters}
+            aria-controls={showFilters ? "reference-filters" : undefined}
+            className={twMerge(
+              "secondary-button col-start-2 row-start-1 inline-flex h-11 items-center gap-2 sm:col-start-3",
+              (showFilters || advancedFilters.length > 0) && "border-brand-500 bg-brand-50 text-brand-700",
+            )}
           >
-            Manage data sources ↗
+            <SlidersHorizontal aria-hidden="true" className="size-4" />
+            Filters
+            {advancedFilters.length > 0 && (
+              <span className="rounded bg-brand-100 px-1.5 text-xs">{advancedFilters.length}</span>
+            )}
           </button>
         </div>
         {selectedPack && (
-          <p className="mb-3 text-xs leading-5 text-slate-500">
-            {selectedPack.pack.coverage} · Release {selectedPack.pack.version}
-          </p>
-        )}
-        {selectedPack && (
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
               Search within
               <select
@@ -403,63 +467,13 @@ export function SNPBrowser({
                   ? "Enter a complete gene symbol, such as APOE."
                   : "Searches every downloaded file in this dataset."}
             </p>
+            <p className="w-full text-xs leading-5 text-slate-500">
+              {selectedPack.pack.coverage} · Release {selectedPack.pack.version}
+            </p>
           </div>
         )}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <div className="relative min-w-0 flex-1">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 fill-none stroke-slate-400"
-              strokeWidth="1.6"
-            >
-              <circle cx="8.5" cy="8.5" r="5.5" />
-              <path d="m13 13 4 4" strokeLinecap="round" />
-            </svg>
-            <input
-              ref={searchRef}
-              type="search"
-              aria-label="Search SNP database"
-              placeholder={
-                !referencePackId
-                  ? "Search rsID, gene, or condition…"
-                  : sourceSearchMode === "variant"
-                    ? "Enter a variant ID…"
-                    : sourceSearchMode === "gene"
-                      ? "Enter a gene symbol…"
-                      : "Search all source fields…"
-              }
-              value={filters.searchTerm}
-              onChange={(event) => updateFilter("searchTerm", event.target.value)}
-              className="field-control pl-10 pr-10"
-            />
-            {!filters.searchTerm && (
-              <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-1.5 text-xs text-slate-400 sm:block">
-                /
-              </kbd>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowFilters(!showFilters)}
-            aria-expanded={showFilters}
-            aria-controls="reference-filters"
-            className={twMerge(
-              "secondary-button inline-flex shrink-0 items-center gap-2",
-              (showFilters || advancedCount > 0) && "border-brand-500 bg-brand-50 text-brand-700",
-            )}
-          >
-            <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 fill-none stroke-current" strokeWidth="1.5">
-              <path d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4" strokeLinecap="round" />
-            </svg>
-            Filters{advancedCount > 0 && <span className="rounded bg-brand-100 px-1.5 text-xs">{advancedCount}</span>}
-          </button>
-        </div>
         {showFilters && (
-          <div
-            id="reference-filters"
-            className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4"
-          >
+          <div id="reference-filters" className="surface-panel grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="space-y-1.5 text-xs font-medium text-slate-600">
               Chromosome
               <select
@@ -514,30 +528,64 @@ export function SNPBrowser({
             </label>
           </div>
         )}
-        {activeFilters.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Active filters">
-            {activeFilters.map(([key, value]) => (
+        <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-5 gap-y-2 text-xs">
+          {advancedFilters.length > 0 ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Active filters">
+              {advancedFilters.map(([key, value]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => updateFilter(key, "")}
+                  aria-label={`Remove ${filterLabels[key].toLowerCase()} filter: ${value}`}
+                  className="filter-chip max-w-full"
+                >
+                  <span className="truncate">
+                    {filterLabels[key]}: {value}
+                  </span>
+                  <X aria-hidden="true" className="size-3 shrink-0" />
+                </button>
+              ))}
               <button
-                key={key}
                 type="button"
-                onClick={() => updateFilter(key, "")}
-                aria-label={`Remove ${filterLabels[key].toLowerCase()} filter: ${value}`}
-                className="filter-chip max-w-full"
+                onClick={clearFilters}
+                className="cursor-pointer px-1 py-1 text-xs font-medium text-slate-500 hover:text-brand-700"
               >
-                <span className="truncate">
-                  {filterLabels[key]}: {value}
-                </span>
-                <span aria-hidden="true">×</span>
+                Clear all
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="cursor-pointer px-1 py-1 text-xs font-medium text-slate-500 hover:text-brand-700"
-            >
-              Clear all
-            </button>
-          </div>
+            </div>
+          ) : (
+            !selectedPack &&
+            !filters.searchTerm && (
+              <div className="flex flex-wrap items-center gap-2 text-slate-500">
+                Try
+                {["rs429358", "HERC2", "rs4988235"].map((example) => (
+                  <button
+                    type="button"
+                    key={example}
+                    className="filter-chip px-2 py-1 font-mono"
+                    onClick={() => {
+                      updateFilter("searchTerm", example);
+                      searchRef.current?.focus();
+                    }}
+                  >
+                    {example}
+                  </button>
+                ))}
+              </div>
+            )
+          )}
+          <button
+            type="button"
+            onClick={onManageReferences}
+            className="ml-auto inline-flex cursor-pointer items-center gap-1.5 py-1 font-medium text-brand-700 hover:underline"
+          >
+            Manage data sources <ArrowRight aria-hidden="true" className="size-3.5" />
+          </button>
+        </div>
+        {sourceExportTooLarge && (
+          <p id="reference-export-limit" className="text-xs leading-5 text-slate-600">
+            Filter these results to {MAX_REFERENCE_EXPORT_ROWS.toLocaleString()} records or fewer to export a CSV.
+          </p>
         )}
       </div>
 
@@ -562,28 +610,34 @@ export function SNPBrowser({
 
       <div className="workspace-split surface-panel">
         <div className={twMerge("workspace-list flex-col", detailOpen ? "hidden lg:flex" : "flex")}>
-          <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 px-4 py-3">
-            <p aria-live="polite" className="text-xs font-medium text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70 px-4 py-2.5">
+            <p aria-live="polite" className="text-[13px] font-semibold tabular-nums text-slate-800">
               {isSearching
                 ? "Searching…"
                 : `${total.toLocaleString()} ${referencePackId ? "record" : "variant"}${total !== 1 ? "s" : ""}`}
             </p>
-            <select
-              aria-label="Sort reference results"
-              value={sortBy}
-              onChange={(e) => {
-                setSortBy(e.target.value as SNPSearchSort);
-                setSelectedId(null);
-                setDetailOpen(false);
-              }}
-              className="max-w-36 cursor-pointer rounded-md border-0 bg-transparent py-1 text-xs font-medium text-slate-600 focus:outline-brand-500"
-            >
-              <option value="relevance">
-                {referencePackId && activeFilters.length === 0 ? "Source order" : "Best match"}
-              </option>
-              <option value="rsid-asc">RSID: A–Z</option>
-              <option value="rsid-desc">RSID: Z–A</option>
-            </select>
+            <div className="relative">
+              <ArrowUpDown
+                aria-hidden="true"
+                className="pointer-events-none absolute left-0 top-1/2 size-3.5 -translate-y-1/2 text-slate-500"
+              />
+              <select
+                aria-label="Sort reference results"
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(e.target.value as SNPSearchSort);
+                  setSelectedId(null);
+                  setDetailOpen(false);
+                }}
+                className="cursor-pointer appearance-none rounded-md bg-transparent py-1.5 pl-5 text-xs font-medium text-slate-600 hover:text-brand-700"
+              >
+                <option value="relevance">
+                  {referencePackId && activeFilters.length === 0 ? "Source order" : "Best match"}
+                </option>
+                <option value="rsid-asc">RSID: A–Z</option>
+                <option value="rsid-desc">RSID: Z–A</option>
+              </select>
+            </div>
           </div>
           <div className="min-h-0 flex-1" aria-busy={isSearching}>
             {isSearching ? (
@@ -598,9 +652,7 @@ export function SNPBrowser({
               </div>
             ) : results.length === 0 ? (
               <div className="empty-state h-full px-6">
-                <span className="mb-3 text-3xl text-slate-300" aria-hidden="true">
-                  ⌕
-                </span>
+                <SearchX aria-hidden="true" className="mb-3 size-7 text-slate-400" />
                 <h2 className="font-semibold text-slate-800">
                   {searchError ? "Search unavailable" : "No variants found"}
                 </h2>
@@ -628,28 +680,34 @@ export function SNPBrowser({
                     <button
                       id={`reference-${recordKey(snp)}`}
                       type="button"
-                      className="variant-row"
+                      className="variant-row group"
                       aria-pressed={Boolean(selectedSNP && recordKey(selectedSNP) === recordKey(snp))}
                       onClick={() => {
                         setSelectedId(recordKey(snp));
                         setDetailOpen(true);
                       }}
                     >
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className="min-w-0 font-mono text-sm font-semibold tracking-tight text-slate-900 [overflow-wrap:anywhere]">
+                      <div className="mb-1.5 flex items-center gap-2">
+                        <span className="min-w-0 font-mono text-[15px] font-semibold tracking-tight text-slate-900 [overflow-wrap:anywhere] group-aria-pressed:text-brand-700">
                           {snp.rsid}
                         </span>
                         {fields.geneSymbol && (
-                          <span className="max-w-36 truncate text-xs font-medium text-brand-700">
+                          <span className="max-w-28 truncate rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700 group-aria-pressed:bg-brand-100 group-aria-pressed:text-brand-700">
                             {fields.geneSymbol}
                           </span>
                         )}
+                        <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-slate-500">
+                          {snp.chromosome && `Chr ${snp.chromosome}`}
+                          <ChevronRight aria-hidden="true" className="size-4 text-slate-400 lg:hidden" />
+                        </span>
                       </div>
-                      <p className="line-clamp-2 text-xs leading-5 text-slate-500">{fields.preview}</p>
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <p className="line-clamp-2 text-[13px] leading-5 text-slate-600 [overflow-wrap:anywhere]">
+                        {fields.preview}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
                         {fields.clinicalSignificance && (
                           <span className="tag max-w-full whitespace-normal text-left">
-                            Source classification: {fields.clinicalSignificance}
+                            Source classification · {fields.clinicalSignificance}
                           </span>
                         )}
                         {!snp.referenceSource && fields.magnitude !== undefined && (
@@ -665,13 +723,17 @@ export function SNPBrowser({
             )}
           </div>
           {results.length > 0 && (
-            <div className="flex min-h-10 items-center justify-between gap-2 border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400">
+            <div className="flex min-h-10 items-center justify-between gap-2 border-t border-slate-200 px-4 py-2 text-xs text-slate-500">
               <span>{results.length.toLocaleString()} loaded</span>
               {isFetchingNextPage ? (
                 <span role="status">Loading more…</span>
               ) : hasNextPage ? (
-                <button type="button" onClick={loadMore} className="cursor-pointer font-medium text-brand-700">
-                  Load more
+                <button
+                  type="button"
+                  onClick={loadMore}
+                  className="inline-flex cursor-pointer items-center gap-1 font-medium text-brand-700 hover:underline"
+                >
+                  Load more <ChevronDown aria-hidden="true" className="size-3.5" />
                 </button>
               ) : (
                 <span>End of results</span>
@@ -691,67 +753,68 @@ export function SNPBrowser({
           }}
         >
           {selectedSNP && selectedFields ? (
-            <article className="p-5 sm:p-7">
+            <article className="p-5 [overflow-wrap:anywhere] sm:p-7">
               <button type="button" onClick={backToList} className="detail-back mb-5">
-                ← Back to variants
+                <ArrowLeft aria-hidden="true" className="size-4" /> Back to variants
               </button>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="section-label mb-2">Variant record</p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
                   <h2
                     ref={detailHeadingRef}
                     tabIndex={-1}
-                    className="font-mono text-2xl font-semibold tracking-tight text-slate-950 [overflow-wrap:anywhere] focus:outline-none sm:text-3xl"
+                    className="font-mono text-2xl font-semibold tracking-tight text-slate-950 focus:outline-none sm:text-[28px]"
                   >
                     {selectedSNP.rsid}
                   </h2>
+                  <span className="tag border-brand-100 bg-brand-50 text-xs text-brand-700">{sourceName}</span>
                 </div>
                 {selectedSourceUrl && (
                   <a
                     href={selectedSourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"
+                    className="inline-flex items-center gap-1.5 py-1 text-[13px] font-medium text-brand-700 hover:underline"
                   >
-                    View source <span aria-hidden="true">↗</span>
+                    View source <ExternalLink aria-hidden="true" className="size-3.5" />
                   </a>
                 )}
               </div>
               {selectedFields.summary && (
-                <p className="mt-5 text-lg leading-7 text-slate-700">{selectedFields.summary}</p>
+                <p className="mt-3 text-base leading-7 text-slate-700">{selectedFields.summary}</p>
               )}
-              <section
-                className="mt-5 rounded-xl border border-brand-100 bg-brand-50/60 p-4"
-                aria-label="How to use this record"
-              >
-                <h3 className="text-sm font-semibold text-slate-900">Does this apply to you?</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-700">
-                  This page describes a reference variant. Its relevance depends on the exact allele or genotype, the
-                  reported condition, and the supporting evidence. Your genotype has not been compared here.
-                </p>
-                <p className="mt-2 text-xs leading-5 text-slate-600">
-                  Start with the source’s allele and condition, then check its review status and evaluation date below.
-                  For SNPedia, read the page for the specific genotype as well as the general variant notes.
-                </p>
-              </section>
-              <dl className="my-6 grid gap-x-6 gap-y-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 text-sm sm:grid-cols-2">
+              <dl className="my-5 grid gap-x-6 gap-y-4 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
                 <div>
-                  <dt className="mb-1 text-xs text-slate-400">Gene</dt>
-                  <dd className="break-words font-medium text-slate-800">
-                    {selectedFields.geneSymbol || "Not recorded"}
-                  </dd>
+                  <dt className="mb-1 text-xs text-slate-500">Gene</dt>
+                  <dd className="font-medium text-slate-900">{selectedFields.geneSymbol || "Not recorded"}</dd>
                 </div>
-                {!selectedSNP.referenceSource && (
+                {selectedSNP.chromosome && (
                   <div>
+                    <dt className="mb-1 text-xs text-slate-500">
+                      {selectedSNP.position ? "Chromosome · position" : "Chromosome"}
+                    </dt>
+                    <dd className="font-medium tabular-nums text-slate-900">
+                      {selectedSNP.chromosome}
+                      {selectedSNP.position ? ` · ${Number(selectedSNP.position).toLocaleString()}` : ""}
+                    </dd>
+                  </div>
+                )}
+                {!selectedSNP.referenceSource && (
+                  <div className={selectedSNP.chromosome ? "sm:col-span-2" : undefined}>
                     <dt className="mb-1 text-xs text-slate-500">Source clinical classification</dt>
-                    <dd className="break-words font-medium text-slate-800">
+                    <dd className="font-medium text-slate-900">
                       {selectedFields.clinicalSignificance || "Not classified"}
                       <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
                         {selectedFields.clinicalSignificance
-                          ? "Reported in the source for its allele and condition; not a classification of your result."
-                          : "No classification is recorded here. This alone does not establish clinical relevance."}
+                          ? "This classification applies only to the allele and condition in the source."
+                          : "This entry alone cannot establish clinical relevance."}
                       </p>
                     </dd>
+                  </div>
+                )}
+                {selectedFields.disease && (
+                  <div className="sm:col-span-2">
+                    <dt className="mb-1 text-xs text-slate-500">Associated condition</dt>
+                    <dd className="leading-6 text-slate-800">{selectedFields.disease}</dd>
                   </div>
                 )}
                 {!selectedSNP.referenceSource && selectedFields.magnitude !== undefined && (
@@ -760,8 +823,8 @@ export function SNPBrowser({
                     <dd className="font-medium text-slate-800">
                       {selectedFields.magnitude}
                       <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
-                        A subjective reading priority assigned by SNPedia. Higher values indicate more interest, not a
-                        probability of disease or a measure of evidence quality.
+                        Higher values reflect greater editorial interest. Magnitude measures neither disease risk nor
+                        evidence quality.
                       </p>
                     </dd>
                   </div>
@@ -772,31 +835,39 @@ export function SNPBrowser({
                     <dd className="break-words font-medium text-slate-800">
                       {selectedFields.repute}
                       <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
-                        “Good” or “bad” describes the source’s view of a reported effect. It is not a medical verdict
-                        and can depend on the genotype and trait.
+                        “Good” or “bad” reflects the source’s opinion of a reported effect. It can vary by genotype and
+                        trait and has no diagnostic value on its own.
                       </p>
                     </dd>
                   </div>
                 )}
-                {selectedSNP.chromosome && (
-                  <div>
-                    <dt className="mb-1 text-xs text-slate-400">Chromosome</dt>
-                    <dd className="font-medium text-slate-800">
-                      {selectedSNP.chromosome}
-                      {selectedSNP.position ? ` · ${Number(selectedSNP.position).toLocaleString()}` : ""}
-                    </dd>
-                  </div>
-                )}
-                {selectedFields.disease && (
-                  <div className="sm:col-span-2">
-                    <dt className="mb-1 text-xs text-slate-400">Associated condition</dt>
-                    <dd className="break-words leading-6 text-slate-700">{selectedFields.disease}</dd>
-                  </div>
-                )}
               </dl>
+              <details
+                className="group mb-6 rounded-xl bg-brand-50 px-4 py-3.5 text-[13px] leading-5"
+                aria-label="How to use this record"
+              >
+                <summary className="flex cursor-pointer list-none items-center gap-2.5 text-slate-700 [&::-webkit-details-marker]:hidden">
+                  <Info aria-hidden="true" className="size-4 shrink-0 text-brand-600" />
+                  <span>
+                    <strong className="font-semibold text-slate-900">Reference only.</strong> Your genotype hasn’t been
+                    compared here.
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="ml-auto size-4 shrink-0 text-brand-700 transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <p className="mt-2 text-slate-600 sm:pl-6.5">
+                  Relevance depends on the exact allele or genotype, the condition and the supporting evidence. Check
+                  the source’s review status and evaluation date. For SNPedia, read the specific genotype page alongside
+                  the general variant notes.
+                </p>
+              </details>
               {!selectedSNP.referenceSource && (
-                <div className="border-t border-slate-100 pt-5">
-                  <h3 className="mb-4 text-sm font-semibold text-slate-900">Reference notes</h3>
+                <div>
+                  <h3 className="mb-3 flex items-center gap-2 text-base font-semibold tracking-tight text-slate-950">
+                    <BookOpen aria-hidden="true" className="size-[18px] text-slate-500" /> Reference notes
+                  </h3>
                   <WikiContent content={selectedSNP.content} hideSummary={Boolean(selectedFields.summary)} />
                 </div>
               )}
@@ -805,8 +876,8 @@ export function SNPBrowser({
                 loading={referenceDetails.isFetching}
                 error={referenceDetails.error?.message}
               />
-              <p className="mt-8 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-400">
-                Source: {selectedPack ? ANNOTATION_SOURCE_NAMES[selectedPack.pack.source] : "SNPedia"}
+              <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500">
+                {sourceName}
                 {selectedSNP.scraped_at && !Number.isNaN(Date.parse(selectedSNP.scraped_at))
                   ? ` · Retrieved ${new Date(selectedSNP.scraped_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`
                   : ""}
@@ -815,14 +886,7 @@ export function SNPBrowser({
           ) : (
             <div className="empty-state h-full px-8">
               <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  className="size-7 fill-none stroke-current"
-                  strokeWidth="1.3"
-                >
-                  <path d="M7 3c10 4 0 14 10 18M17 3C7 7 17 17 7 21M8.5 7h7M7.5 12h9M8.5 17h7" strokeLinecap="round" />
-                </svg>
+                <Dna aria-hidden="true" className="size-7" />
               </div>
               <h2 className="font-semibold text-slate-800">A closer look at each variant</h2>
               <p className="mt-2 max-w-xs text-center text-sm leading-6 text-slate-500">

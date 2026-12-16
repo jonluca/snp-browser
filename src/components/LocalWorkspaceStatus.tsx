@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { HardDrive, Settings, ShieldCheck, X } from "lucide-react";
 import { formatReferenceBytes } from "../utils/annotationPresentation";
 
 let registrationPromise: Promise<ServiceWorkerRegistration> | undefined;
 
 export function LocalWorkspaceStatus({ referenceRevision }: { referenceRevision: number }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [offlineReady, setOfflineReady] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
@@ -92,54 +94,89 @@ export function LocalWorkspaceStatus({ referenceRevision }: { referenceRevision:
   };
 
   return (
-    <details className="mb-5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
-      <summary className="cursor-pointer select-none font-medium text-slate-700">
-        On-device workspace · {online ? "Online" : "Offline"} ·{" "}
-        {offlineReady
-          ? "App saved for offline use"
-          : import.meta.env.DEV
-            ? "Development preview"
-            : offlineError
-              ? "Offline setup unavailable"
-              : "Preparing offline app"}
-      </summary>
-      <div className="mt-3 grid gap-3 leading-5 sm:grid-cols-2">
+    <>
+      <button
+        type="button"
+        className="relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950"
+        aria-label="Workspace settings"
+        title="Workspace settings"
+        aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}
+      >
+        <Settings aria-hidden="true" className="size-5" />
+        {(updateReady || !online) && (
+          <span className="absolute top-1 right-1 size-2 rounded-full bg-brand-500">
+            <span className="sr-only">{online ? "App update ready" : "Offline"}</span>
+          </span>
+        )}
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="workspace-title"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-5 text-sm leading-6 text-slate-600 shadow-xl backdrop:bg-slate-950/35 sm:p-7"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold tracking-tight text-slate-950" id="workspace-title">
+            Workspace settings
+          </h2>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={() => dialog.current?.close()}
+            aria-label="Close settings"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+        <p className="mt-2 text-xs font-medium text-slate-500">
+          {online ? "Online" : "Offline"} ·{" "}
+          {offlineReady
+            ? "App saved for offline use"
+            : import.meta.env.DEV
+              ? "Development preview"
+              : offlineError
+                ? "Offline setup unavailable"
+                : "Preparing offline app"}
+        </p>
+        {updateReady && (
+          <p role="status" className="mt-3 text-brand-700">
+            An update is ready. Close all tabs for this site and reopen it to use the new version.
+          </p>
+        )}
+        <h3 className="mt-6 mb-2 flex items-center gap-2 font-semibold text-slate-950">
+          <ShieldCheck className="size-[18px] text-emerald-600" aria-hidden="true" /> On-device analysis
+        </h3>
         <p>
-          Your DNA and guesses stay in this tab’s memory. Reopen your file after closing or reloading. Only public app
+          Your DNA and results stay in this tab’s memory. Reopen your file after closing or reloading. Only public app
           files, references, and source preferences are saved here.
         </p>
-        <div>
-          <p>
-            {storage.usage !== undefined
-              ? `${formatReferenceBytes(storage.usage)} used by this site${storage.quota ? ` · ${formatReferenceBytes(storage.quota)} browser allowance` : ""}. `
-              : ""}
-            Reference downloads are optional; saved sources work offline.
-          </p>
-          {storage.persisted ? (
-            <p className="mt-2 font-medium text-brand-700">Persistent storage enabled</p>
-          ) : (
-            typeof navigator.storage?.persist === "function" && (
-              <button
-                type="button"
-                onClick={() => void keepDownloads()}
-                className="mt-2 cursor-pointer font-semibold text-brand-700 underline underline-offset-2"
-              >
-                Keep reference downloads
-              </button>
-            )
+        <h3 className="mt-5 mb-2 flex items-center gap-2 font-semibold text-slate-950">
+          <HardDrive className="size-[18px] text-brand-600" aria-hidden="true" /> Browser storage
+        </h3>
+        <p>
+          {storage.usage !== undefined && (
+            <>
+              {formatReferenceBytes(storage.usage)} used by this site
+              {storage.quota ? ` · ${formatReferenceBytes(storage.quota)} browser allowance` : ""}.{" "}
+            </>
           )}
-          {storageMessage && (
-            <p role="status" className="mt-2">
-              {storageMessage}
-            </p>
-          )}
-        </div>
-      </div>
-      {updateReady && (
-        <p role="status" className="mt-3 text-brand-700">
-          An app update is saved. It will be used after you close all tabs for this site and reopen it.
+          Saved references work offline.
         </p>
-      )}
-    </details>
+        {storage.persisted ? (
+          <p className="mt-3 font-medium text-brand-700">Persistent storage enabled</p>
+        ) : (
+          typeof navigator.storage?.persist === "function" && (
+            <button type="button" onClick={() => void keepDownloads()} className="secondary-button mt-4">
+              Keep reference downloads
+            </button>
+          )
+        )}
+        {storageMessage && (
+          <p role="status" className="mt-2">
+            {storageMessage}
+          </p>
+        )}
+      </dialog>
+    </>
   );
 }

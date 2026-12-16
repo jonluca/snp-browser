@@ -55,8 +55,8 @@ export function FindingSummary({ finding }: { finding: FindingInterpretation }) 
 
 export function ReviewGuide() {
   return (
-    <details className="mt-2 text-xs leading-5 text-slate-600">
-      <summary className="cursor-pointer font-semibold text-slate-700">How to read these results</summary>
+    <details className="text-xs leading-5 text-slate-600 open:w-full">
+      <summary className="cursor-pointer font-medium text-brand-700 hover:underline">How to read these results</summary>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
         <div>
           <p className="font-semibold text-slate-900">Attention is different from risk</p>

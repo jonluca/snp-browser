@@ -1,16 +1,28 @@
 import { useState, useCallback, useRef, useId, type DragEvent, type ChangeEvent } from "react";
 import { twMerge } from "tailwind-merge";
-import { getSupportedExtensions, getAllParsers } from "../parsers";
+import { Dna, FileArchive, FileCode2, FileText, FlaskConical, FolderOpen } from "lucide-react";
+import { getSupportedExtensions } from "../parsers";
+import dnaFile from "../assets/dna-file.svg";
 
 interface FileUploadProps {
   onFileSelect: (file: File) => void;
+  onTrySample: () => void;
   disabled?: boolean;
 }
 
 const SUPPORTED_EXTENSIONS = Array.from(new Set([...getSupportedExtensions(), ".zip", ".pdf"])).join(",");
-const SUPPORTED_FORMATS = getAllParsers();
+const FORMATS = [
+  {
+    icon: Dna,
+    name: "DNA test exports (TXT, CSV)",
+    detail: "23andMe, AncestryDNA, MyHeritage, FamilyTreeDNA, Color and Vitagene",
+  },
+  { icon: FileCode2, name: "Sequencing data", detail: "VCF and gVCF, including .gz files" },
+  { icon: FileText, name: "Genetic reports", detail: "Promethease HTML or a PDF report" },
+  { icon: FileArchive, name: "ZIP archives", detail: "Open a supported file without unzipping it" },
+];
 
-export function FileUpload({ onFileSelect, disabled = false }: FileUploadProps) {
+export function FileUpload({ onFileSelect, onTrySample, disabled = false }: FileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const dragDepthRef = useRef(0);
@@ -85,12 +97,14 @@ export function FileUpload({ onFileSelect, disabled = false }: FileUploadProps) 
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={twMerge(
-        "surface-panel overflow-hidden transition-colors duration-150",
-        isDragging && !disabled ? "border-brand-500 bg-brand-50 ring-4 ring-brand-100" : "border-slate-200 bg-white",
-      )}
+      className="upload-panel"
     >
-      <div className="flex min-h-[310px] flex-col items-center justify-center px-6 py-9 text-center sm:min-h-[330px] sm:p-10">
+      <div
+        className={twMerge(
+          "drop-zone",
+          isDragging && !disabled && "border-brand-500 bg-brand-100 ring-4 ring-brand-100",
+        )}
+      >
         <input
           ref={inputRef}
           type="file"
@@ -101,58 +115,63 @@ export function FileUpload({ onFileSelect, disabled = false }: FileUploadProps) 
           aria-label="Select a DNA data file"
           className="hidden"
         />
-        <div
-          className={twMerge(
-            "mb-6 flex size-14 items-center justify-center rounded-xl border text-brand-700 transition-colors",
-            isDragging ? "border-brand-500 bg-white" : "border-brand-100 bg-brand-50",
+        <img src={dnaFile} draggable="false" width="126" height="100" alt="" className="mb-4 w-26 sm:w-30" />
+        <h2 className="text-xl leading-tight font-semibold tracking-tight text-slate-950 sm:text-2xl">
+          {isDragging && !disabled ? (
+            "Drop to start your analysis"
+          ) : (
+            <>
+              <span className="hidden sm:inline">Drag and drop your DNA file</span>
+              <span className="sm:hidden">Open a DNA file</span>
+            </>
           )}
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7 fill-none stroke-current" strokeWidth="1.5">
-            <path
-              d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15.5v2A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-        <h2 className="text-xl font-semibold tracking-tight text-slate-950">
-          {isDragging && !disabled ? "Release to start your analysis" : "Start with your DNA file"}
         </h2>
-        <p id={`${inputId}-description`} className="mt-2 max-w-xs text-sm leading-6 text-slate-500">
-          Drag and drop a DNA export or report here, or choose a file from your device.
+        <p id={`${inputId}-description`} className="mt-2 text-sm text-slate-500 sm:text-[15px]">
+          <span className="hidden sm:inline">or choose a file from your device</span>
+          <span className="sm:hidden">Select an export or report to get started</span>
         </p>
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={disabled}
-          aria-describedby={`${inputId}-description`}
-          className="primary-button mt-6 inline-flex min-w-36 items-center justify-center gap-2"
-        >
-          {disabled ? "Getting ready…" : "Choose a file"}
-          {!disabled && <span aria-hidden="true">↑</span>}
-        </button>
-        <p className="mt-3 text-[11px] text-slate-400">Automatic format detection · One file at a time</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            disabled={disabled}
+            aria-describedby={`${inputId}-description`}
+            className="primary-button inline-flex min-h-11 items-center justify-center gap-2 px-3 after:absolute after:inset-0 after:rounded-xl sm:px-5"
+          >
+            <FolderOpen aria-hidden="true" className="size-[18px]" />
+            {disabled ? "Preparing…" : "Choose file"}
+          </button>
+          <button
+            type="button"
+            onClick={onTrySample}
+            disabled={disabled}
+            className="secondary-button relative inline-flex min-h-11 items-center justify-center gap-2 px-3 sm:px-5"
+            title="Explore an example with synthetic data"
+          >
+            <FlaskConical aria-hidden="true" className="size-[17px]" />
+            Try sample
+          </button>
+        </div>
         {selectionError && (
           <p role="alert" className="mt-4 max-w-sm rounded-lg bg-red-50 px-3 py-2 text-xs leading-5 text-red-700">
             {selectionError}
           </p>
         )}
       </div>
-      <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-5 sm:px-7">
-        <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-          Compatible with your provider
-        </p>
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {SUPPORTED_FORMATS.map((parser) => (
-            <span key={parser.metadata.id} className="text-xs font-medium text-slate-600">
-              {parser.metadata.name}
-            </span>
+      <section aria-label="File compatibility" className="format-guide">
+        <h2 className="mb-5 text-lg font-semibold tracking-tight text-slate-950">Supported files</h2>
+        <ul>
+          {FORMATS.map(({ icon: Icon, name, detail }) => (
+            <li key={name} className="flex gap-3.5">
+              <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand-600" />
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">{name}</h3>
+                <p className="mt-1 text-[13px] leading-5 text-slate-500">{detail}</p>
+              </div>
+            </li>
           ))}
-        </div>
-        <p className="mt-3 border-t border-slate-200/70 pt-3 text-[11px] leading-5 text-slate-400">
-          TXT, CSV, VCF, gVCF, GZIP, ZIP, Promethease HTML & PDF reports
-        </p>
-      </div>
+        </ul>
+      </section>
     </div>
   );
 }

@@ -1,0 +1,9 @@
+# Synthetic sample in 23andMe format. These data do not belong to a person.
+# GRCh37, plus strand
+# rsid chromosome position genotype
+rs4988235 2 136608646 AG
+rs12203592 6 396321 CT
+rs713598 7 141673345 CG
+rs671 12 112241766 GG
+rs12913832 15 28365618 GG
+rs17822931 16 48258198 CC

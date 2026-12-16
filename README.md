@@ -22,7 +22,7 @@ Additional references are available from **Data sources**: ClinVar, dbSNP, gnomA
 
 Reference packs are versioned, checksum-verified SQLite shards stored compressed in the browser Cache API. Downloads are explicit and contain whole public packs; searches and matching never send a person's variants to an annotation service. After downloading, queries expand one local shard at a time. Compression preserves every annotation and source field. Browser storage limits and eviction can require a fresh download.
 
-When replacing older uncompressed packs, reload the app and use **Data sources → Clear reference downloads** before downloading the new versions. This frees older cached files as well as current references, while retaining SNPedia and your open analysis. Select the sources you want to download again.
+When replacing older uncompressed packs, reload the app and use **Data sources → Manage downloads → Clear reference downloads** before downloading the new versions. This frees older cached files as well as current references, while retaining SNPedia and your open analysis. Select the sources you want to download again.
 
 See [reference preparation and publishing](docs/reference-data.md) for reproducible source adapters, coverage, source terms, and static deployment. Binary reference files are excluded from Git. The tracked `.env.production` configures production builds to request `https://static.snpbrowser.com/references/manifest-v2.json` from R2, so they do not need or bundle local reference binaries. Development uses the local `/references/manifest-v2.json` by default. When explicitly building with a local catalog, only its selected assets and provenance are copied.
 

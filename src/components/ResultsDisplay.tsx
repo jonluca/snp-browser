@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Download, ExternalLink, MousePointerClick, Search, SearchX } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 import { Virtuoso } from "react-virtuoso";
 import type { MatchedSNP, MatchedGenoset } from "../types/snp";
@@ -125,7 +126,6 @@ const hasAlleleAnnotation = (match: MatchedSNP) =>
 export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision }: ResultsDisplayProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("snps");
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [onlyWithGenotype, setOnlyWithGenotype] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>("priority");
   const [reviewFilter, setReviewFilter] = useState<ReviewPriority | "all">("all");
@@ -141,6 +141,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
       })),
     [matches],
   );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const reviewCounts = useMemo(() => {
     const counts: Record<ReviewPriority, number> = { review: 0, research: 0, context: 0 };
     for (const row of matchRows) counts[row.finding.priority]++;
@@ -269,9 +270,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
           {match.annotationSummary && (
             <span>{match.annotationSummary.sources.map((source) => ANNOTATION_SOURCE_NAMES[source]).join(" · ")}</span>
           )}
-          <span className="ml-auto text-brand-700" aria-hidden="true">
-            →
-          </span>
+          <ArrowRight aria-hidden="true" className="ml-auto size-3.5 text-brand-600" />
         </div>
       </button>
     );
@@ -311,15 +310,13 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
 
       {viewMode === "snps" || genosets.length === 0 ? (
         <>
-          <div className={twMerge("surface-panel p-4 sm:p-5", selectedSNP && "hidden lg:block")}>
-            <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className={twMerge("space-y-4", selectedSNP && "hidden lg:block")}>
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
-                  What deserves your attention?
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                  <span className="font-medium text-slate-700">{variantCount.toLocaleString()}</span>{" "}
-                  {variantCount === 1 ? "variant" : "variants"} in your enabled references ·{" "}
+                <h2 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Reference matches</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-600">
+                  {variantCount.toLocaleString()} {variantCount === 1 ? "variant" : "variants"} in enabled references
+                  {" · "}
                   {annotatedCount.toLocaleString()} with an allele or genotype annotation
                 </p>
               </div>
@@ -327,76 +324,75 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                 type="button"
                 onClick={() => downloadCsvFile("snp-matches.csv", buildCsv(filteredRows, SNP_EXPORT_COLUMNS))}
                 disabled={filteredRows.length === 0}
-                className="secondary-button"
+                title="Export CSV"
+                className="secondary-button inline-flex shrink-0 items-center justify-center gap-2 max-sm:size-10 max-sm:p-0"
               >
-                Export CSV{" "}
-                <span aria-hidden="true" className="ml-1">
-                  ↓
-                </span>
+                <Download className="size-4" aria-hidden="true" />
+                <span className="max-sm:sr-only">Export CSV</span>
               </button>
             </div>
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <p className="text-xs font-medium text-slate-500">Review groups · matching records</p>
-              <button
-                type="button"
-                aria-pressed={reviewFilter === "all"}
-                onClick={() => {
-                  setReviewFilter("all");
-                  setSelectedId(null);
-                }}
-                className="filter-chip"
-              >
-                All records
-              </button>
-            </div>
-            <div className="mt-2 grid grid-cols-3 gap-2" aria-label="Filter by review priority">
-              {REVIEW_GROUPS.map((group) => (
-                <button
-                  key={group.priority}
-                  type="button"
-                  aria-pressed={reviewFilter === group.priority}
-                  onClick={() => {
-                    setReviewFilter(reviewFilter === group.priority ? "all" : group.priority);
+            <div className="surface-panel space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <select
+                  className="field-control w-auto max-w-full py-2 sm:hidden"
+                  aria-label="Filter by review priority"
+                  value={reviewFilter}
+                  onChange={(event) => {
+                    setReviewFilter(event.target.value as ReviewPriority | "all");
                     setSelectedId(null);
                   }}
-                  className={twMerge(
-                    "min-w-0 cursor-pointer rounded-lg border p-2.5 text-left transition-colors hover:bg-slate-50 sm:p-3",
-                    reviewFilter === group.priority
-                      ? "border-brand-500 bg-brand-50 ring-1 ring-brand-500"
-                      : "border-slate-200 bg-white",
-                  )}
                 >
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className={`size-2 shrink-0 rounded-full ${group.color}`} aria-hidden="true" />
-                    <span className="order-3 w-full text-[11px] font-semibold text-slate-800 sm:order-none sm:w-auto sm:text-xs">
-                      {group.title}
-                    </span>
-                    <span className="ml-auto text-lg font-semibold tabular-nums text-slate-900">
-                      {reviewCounts[group.priority].toLocaleString()}
-                    </span>
-                  </div>
-                  <p className="mt-1 hidden pl-4 text-[11px] text-slate-500 sm:block">{group.description}</p>
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-[11px] leading-5 text-slate-500">
-              This file and enabled references only. No flagged findings does not rule out a condition.
-            </p>
-            <ReviewGuide />
-            <div className="mt-3">
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <div className="relative flex-1">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-3 left-3.5 size-5 text-slate-400"
+                  <option value="all">All records ({matchRows.length.toLocaleString()})</option>
+                  {REVIEW_GROUPS.map((group) => (
+                    <option key={group.priority} value={group.priority}>
+                      {group.title} ({reviewCounts[group.priority].toLocaleString()})
+                    </option>
+                  ))}
+                </select>
+                <div
+                  className="hidden flex-wrap items-center gap-2 sm:flex"
+                  role="group"
+                  aria-label="Filter by review priority"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={reviewFilter === "all"}
+                    onClick={() => {
+                      setReviewFilter("all");
+                      setSelectedId(null);
+                    }}
+                    className="filter-chip"
                   >
-                    <circle cx="10.5" cy="10.5" r="6.5" />
-                    <path d="m16 16 4 4" />
-                  </svg>
+                    All records <span className="tabular-nums">{matchRows.length.toLocaleString()}</span>
+                  </button>
+                  {REVIEW_GROUPS.map((group) => (
+                    <button
+                      type="button"
+                      key={group.priority}
+                      aria-pressed={reviewFilter === group.priority}
+                      title={group.description}
+                      onClick={() => {
+                        setReviewFilter(reviewFilter === group.priority ? "all" : group.priority);
+                        setSelectedId(null);
+                      }}
+                      className="filter-chip"
+                    >
+                      <span className={`size-2 rounded-full ${group.color}`} aria-hidden="true" />
+                      {group.title}
+                      <span className="tabular-nums">{reviewCounts[group.priority].toLocaleString()}</span>
+                    </button>
+                  ))}
+                </div>
+                <span aria-live="polite" className="text-xs tabular-nums text-slate-500">
+                  {filteredRows.length.toLocaleString()} {filteredRows.length === 1 ? "record" : "records"} shown
+                </span>
+              </div>
+              <div className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+                <div className="relative">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-slate-500"
+                  />
                   <input
                     ref={searchRef}
                     type="search"
@@ -420,9 +416,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                   <option value="magnitude">SNPedia interest: high to low</option>
                   <option value="rsid">Variant ID</option>
                 </select>
-              </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-slate-600 sm:col-span-2 lg:col-span-1 lg:pl-2">
                   <input
                     type="checkbox"
                     checked={onlyWithGenotype}
@@ -434,9 +428,10 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                   />
                   With allele or genotype annotations
                 </label>
-                <span aria-live="polite" className="text-xs tabular-nums text-slate-500">
-                  {filteredRows.length.toLocaleString()} {filteredRows.length === 1 ? "record" : "records"}
-                </span>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs leading-5 text-slate-500">
+                <p>Results cover this file and enabled sources only. An empty list cannot rule out a condition.</p>
+                <ReviewGuide />
               </div>
             </div>
           </div>
@@ -456,7 +451,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                     aria-hidden="true"
                     className="mb-4 grid size-12 place-items-center rounded-2xl bg-slate-50 text-xl text-slate-400"
                   >
-                    ⌕
+                    <SearchX className="size-5" />
                   </span>
                   <h3 className="font-semibold text-slate-800">
                     {matches.length ? "No variants in this view" : "No variant matches found"}
@@ -489,11 +484,10 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                     }}
                     className="detail-back"
                   >
-                    ← Back to results
+                    <ArrowLeft className="size-4" aria-hidden="true" /> Back to results
                   </button>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 max-w-full">
-                      <p className="section-label mb-2">Variant detail</p>
                       <h3
                         ref={detailRef}
                         tabIndex={-1}
@@ -508,9 +502,9 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                         href={`https://www.snpedia.com/index.php/${encodeURIComponent(selectedSNP.rsid)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-1 text-xs font-medium text-brand-700 hover:underline"
+                        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-700 hover:underline"
                       >
-                        Open SNPedia <span aria-hidden="true">↗</span>
+                        Open SNPedia <ExternalLink className="size-3.5" aria-hidden="true" />
                       </a>
                     )}
                   </div>
@@ -602,16 +596,14 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                     aria-hidden="true"
                     className="mb-5 grid size-14 place-items-center rounded-2xl border border-brand-100 bg-brand-50 text-2xl text-brand-600"
                   >
-                    ↗
+                    <MousePointerClick />
                   </div>
-                  <h3 className="text-xl font-semibold tracking-tight text-slate-800">
-                    Start with what matters to you
-                  </h3>
+                  <h3 className="text-xl font-semibold tracking-tight text-slate-800">Select a finding</h3>
                   <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-500">
-                    Select a finding to see why it is in this group, how well the evidence matches your call, and a
-                    useful next step.
+                    Choose a variant from the list to see what the source says and how well the evidence matches your
+                    call.
                   </p>
-                  <p className="mt-6 max-w-xs text-xs leading-relaxed text-slate-400">
+                  <p className="mt-6 max-w-xs text-xs leading-relaxed text-slate-500">
                     Review priority is a reading guide. Clinical importance depends on the finding, evidence, and your
                     health context.
                   </p>

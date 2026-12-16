@@ -177,7 +177,7 @@ Serve `.sqlite.gzip` files as `Content-Type: application/gzip` (or `application/
 
 Restart the Vite development server after preparing new public reference files. Its watcher deliberately excludes large reference-build outputs; a restart refreshes the public-file inventory. Production builds copy only the catalog-selected assets.
 
-Older downloaded versions are retained until the user removes them. To reclaim their space when upgrading, reload the app, choose **Data sources → Clear reference downloads**, and download the new packs. This also clears older files that are absent from current-pack counts. SNPedia and the open analysis are preserved; references can be selected again after downloading.
+Older downloaded versions are retained until the user removes them. To reclaim their space when upgrading, reload the app, choose **Data sources → Manage downloads → Clear reference downloads**, and download the new packs. This also clears older files that are absent from current-pack counts. SNPedia and the open analysis are preserved; references can be selected again after downloading.
 
 Each SQLite file has `annotations` and `aliases` tables even if no aliases are supplied. Indexes cover case-insensitive rsIDs, assembly/chromosome/position, gene, and aliases. `annotations.payload` is a serialized `VariantAnnotation`; the SQL columns support lookup without loading all JSON.
 

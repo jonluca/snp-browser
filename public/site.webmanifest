@@ -18,8 +18,8 @@
       "purpose": "any maskable"
     }
   ],
-  "theme_color": "#14624d",
-  "background_color": "#f7f8f5",
+  "theme_color": "#3859ed",
+  "background_color": "#f7f9fc",
   "display": "standalone",
   "orientation": "any",
   "categories": ["health", "medical", "utilities", "productivity"],

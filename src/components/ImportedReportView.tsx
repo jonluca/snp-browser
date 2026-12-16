@@ -32,7 +32,7 @@ export function ImportedReportView({ report }: { report: ImportedReport }) {
               setQuery(event.target.value);
               setPageIndex(0);
             }}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+            className="field-control"
             placeholder="Find a word or phrase"
           />
         </div>

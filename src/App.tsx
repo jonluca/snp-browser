@@ -1,12 +1,13 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { lazy, useState, useCallback, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { twMerge } from "tailwind-merge";
 import { useSNPMatcherWorker, proxy } from "./hooks/useSNPMatcherWorker";
-import { FileUpload } from "./components/FileUpload";
-import { ResultsDisplay } from "./components/ResultsDisplay";
+import { BookOpen, Database, FilePlus2, FileText, FlaskConical, Upload } from "lucide-react";
+import { getParser } from "./parsers";
+import mark from "./assets/mark.svg";
+import { StartAnalysis } from "./components/StartAnalysis";
+import { ViewBoundary } from "./components/AnalysisPanel";
 import { ImportedReportView } from "./components/ImportedReportView";
-import { ImportedCallsView } from "./components/ImportedCallsView";
-import { SNPBrowser } from "./components/SNPBrowser";
 import { ReferenceLibrary } from "./components/ReferenceLibrary";
 import { DNASuggestions } from "./components/DNASuggestions";
 import { LocalWorkspaceStatus } from "./components/LocalWorkspaceStatus";
@@ -16,6 +17,12 @@ import { DB_URL } from "./constants.ts";
 import { useAnalysisProgress } from "./hooks/useAnalysisProgress";
 import { ProcessingProgress } from "./components/ProcessingProgress";
 import type { ImportProgress, MatchProgress } from "./types/progress";
+
+const SNPBrowser = lazy(() => import("./components/SNPBrowser").then((m) => ({ default: m.SNPBrowser })));
+const ResultsDisplay = lazy(() => import("./components/ResultsDisplay").then((m) => ({ default: m.ResultsDisplay })));
+const ImportedCallsView = lazy(() =>
+  import("./components/ImportedCallsView").then((m) => ({ default: m.ImportedCallsView })),
+);
 
 type AppMode = "upload" | "browse" | "references";
 
@@ -28,6 +35,7 @@ function App() {
   const [dbStats, setDbStats] = useState<{ totalSNPs: number } | null>(null);
 
   const [fileName, setFileName] = useState<string | null>(null);
+  const [isSample, setIsSample] = useState(false);
   const processingRef = useRef(false);
   const [parseResult, setParseResult] = useState<ParseResult | null>(null);
   const [detectedFormat, setDetectedFormat] = useState<string | null>(null);
@@ -147,10 +155,11 @@ function App() {
   );
 
   const handleFileSelect = useCallback(
-    async (file: File) => {
+    async (file: File, sample = false) => {
       if (!workerApi || processingRef.current) return;
       processingRef.current = true;
       setFileName(file.name);
+      setIsSample(sample);
       setParseResult(null);
       setMatches(null);
       setGenosets(null);
@@ -220,6 +229,7 @@ function App() {
     finishProgress();
     queryClient.removeQueries({ queryKey: ["matched-annotations"] });
     setFileName(null);
+    setIsSample(false);
     setParseResult(null);
     setDetectedFormat(null);
     setResultView("suggestions");
@@ -228,6 +238,10 @@ function App() {
     setMatchError(null);
     setMode("upload");
   }, [queryClient, finishProgress]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [mode, fileName, resultView]);
 
   // Determine app state
   const hasResults = Boolean(parseResult && (parseResult.genotypes.length || parseResult.report));
@@ -242,7 +256,7 @@ function App() {
   const databaseStatus = isDatabaseReady
     ? `${dbStats?.totalSNPs.toLocaleString()} SNPs ready`
     : isDbLoading && !dbError
-      ? `Preparing database - ${dbLoadProgress}%`
+      ? `Loading SNPs · ${dbLoadProgress}%`
       : "Database unavailable";
 
   return (
@@ -250,68 +264,73 @@ function App() {
       <a href="#main-content" className="skip-link">
         Skip to workspace
       </a>
-      <header className="border-b border-slate-200/80 bg-white/80">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-4 px-4 py-4 sm:px-6 lg:px-9">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="app-header">
           <button
             type="button"
             onClick={() => setMode("upload")}
             disabled={isProcessing}
-            className="flex shrink-0 cursor-pointer items-center gap-3 rounded-md text-slate-950 disabled:cursor-wait"
+            className="flex shrink-0 cursor-pointer items-center gap-2 rounded-md text-slate-950 disabled:cursor-wait"
             aria-label="SNP Browser home"
           >
-            <span className="flex size-9 items-center justify-center rounded-lg bg-brand-700 text-white">
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current" strokeWidth="1.6">
-                <path d="M7 3c10 4 0 14 10 18M17 3C7 7 17 17 7 21M8.5 7h7M7.5 12h9M8.5 17h7" strokeLinecap="round" />
-              </svg>
-            </span>
-            <span className="text-lg font-semibold tracking-tight">SNP Browser</span>
+            <img src={mark} width="38" height="38" alt="" className="size-8 sm:size-[38px]" />
+            <span className="text-[18px] font-[680] tracking-[-0.045em] sm:text-[21px]">SNP Browser</span>
           </button>
-          <nav
-            aria-label="Workspace view"
-            className="order-3 flex w-full gap-1 rounded-lg bg-slate-100/80 p-1 sm:order-2 sm:w-auto"
-          >
-            {(["upload", "browse", "references"] as const).map((view) => (
+          <nav aria-label="Workspace view" className="workspace-nav">
+            {(
+              [
+                ["upload", Upload, hasResults ? (isSample ? "Sample analysis" : "Your analysis") : "Analyze file"],
+                ["browse", BookOpen, "Browse variants"],
+                ["references", Database, "Data sources"],
+              ] as const
+            ).map(([view, Icon, label]) => (
               <button
                 key={view}
                 type="button"
                 onClick={() => setMode(view)}
                 disabled={isProcessing}
                 aria-current={mode === view ? "page" : undefined}
-                className={twMerge(
-                  "flex-1 cursor-pointer rounded-md px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors disabled:cursor-wait disabled:opacity-50 sm:flex-none sm:px-4 sm:text-sm",
-                  mode === view
-                    ? "bg-white text-brand-700 shadow-sm ring-1 ring-slate-200/60"
-                    : "text-slate-500 hover:text-slate-900",
-                )}
+                className="nav-item"
               >
-                {view === "upload"
-                  ? hasResults
-                    ? "Your analysis"
-                    : "Analyze file"
-                  : view === "browse"
-                    ? "Browse reference"
-                    : "Data sources"}
+                <Icon aria-hidden="true" className="hidden size-[17px] min-[500px]:block" />
+                {label}
               </button>
             ))}
           </nav>
-          <div className="order-2 flex items-center gap-2 text-xs text-slate-500 sm:order-3" role="status">
-            <span
-              className={twMerge(
-                "size-1.5 shrink-0 rounded-full",
-                isDatabaseReady ? "bg-brand-500" : dbError ? "bg-red-500" : "animate-pulse bg-amber-500",
-              )}
-            />
-            {databaseStatus}
+          <div className="flex items-center gap-1 sm:gap-4">
+            <div
+              className="flex items-center gap-2 text-[11px] font-medium whitespace-nowrap text-slate-600 tabular-nums sm:text-[13px]"
+              role="status"
+            >
+              <span
+                className={twMerge(
+                  "size-2 shrink-0 rounded-full",
+                  isDatabaseReady
+                    ? "bg-emerald-500 ring-3 ring-emerald-50"
+                    : dbError
+                      ? "bg-red-500"
+                      : "animate-pulse bg-amber-500",
+                )}
+              />
+              <span className="max-[370px]:sr-only">{databaseStatus}</span>
+              <span className="min-[370px]:hidden" aria-hidden="true">
+                {isDatabaseReady ? "Ready" : dbError ? "Unavailable" : `${dbLoadProgress}%`}
+              </span>
+            </div>
+            <span className="hidden h-5 w-px bg-slate-200 sm:block" />
+            <LocalWorkspaceStatus referenceRevision={references.revision} />
           </div>
         </div>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-[1440px] px-4 pb-8 pt-6 sm:px-6 lg:px-9">
-        <LocalWorkspaceStatus referenceRevision={references.revision} />
+      <main
+        id="main-content"
+        className={twMerge("mx-auto max-w-[1272px] px-4 pb-8 sm:px-7 lg:px-9", !isLandingView && "pt-6 sm:pt-9")}
+      >
         {hasError && (
           <div
             role="alert"
-            className="mb-6 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+            className="my-5 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <div>
               <h2 className="text-sm font-semibold text-red-950">
@@ -333,13 +352,15 @@ function App() {
         {mode === "browse" &&
           !isProcessing &&
           (workerApi && (isDatabaseReady || references.packs.some((pack) => pack.status === "ready")) ? (
-            <SNPBrowser
-              workerApi={workerApi}
-              snpediaReady={isDatabaseReady}
-              referencePacks={references.packs}
-              referenceRevision={references.revision}
-              onManageReferences={() => setMode("references")}
-            />
+            <ViewBoundary>
+              <SNPBrowser
+                workerApi={workerApi}
+                snpediaReady={isDatabaseReady}
+                referencePacks={references.packs}
+                referenceRevision={references.revision}
+                onManageReferences={() => setMode("references")}
+              />
+            </ViewBoundary>
           ) : !hasError ? (
             <section className="surface-panel px-6 py-20 text-center" aria-busy="true">
               <p className="section-label mb-3">Reference database</p>
@@ -374,64 +395,12 @@ function App() {
         )}
 
         {isLandingView && (
-          <section className="grid items-center gap-8 py-5 lg:min-h-[660px] lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:py-12 xl:gap-20">
-            <div className="max-w-xl">
-              <p className="section-label mb-5">Your DNA, in context</p>
-              <h1 className="text-4xl font-semibold leading-[1.08] tracking-[-0.04em] text-slate-950 sm:text-5xl xl:text-6xl">
-                A clearer view of your genetic data.
-              </h1>
-              <p className="mt-6 max-w-lg text-base leading-7 text-slate-600 sm:text-lg">
-                Discover what your DNA may suggest about you, then explore the research behind your variants. Bring
-                together public genetic references in one workspace that runs entirely in your browser.
-              </p>
-              <div className="my-8 h-px w-14 bg-brand-500" />
-              <ol className="space-y-5">
-                {[
-                  ["01", "Bring your DNA export", "Provider exports, VCF, Promethease and PDF reports."],
-                  ["02", "See what your DNA suggests", "Everyday traits, with the evidence and uncertainty visible."],
-                  ["03", "Build your reference library", "Choose public datasets to download and explore offline."],
-                ].map(([step, title, detail]) => (
-                  <li key={step} className="flex gap-4">
-                    <span className="pt-0.5 font-mono text-xs text-brand-700">{step}</span>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">{title}</p>
-                      <p className="mt-1 text-sm leading-5 text-slate-500">{detail}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <button
-                type="button"
-                onClick={() => setMode("browse")}
-                className="mt-8 inline-flex cursor-pointer items-center gap-2 rounded-md text-sm font-semibold text-brand-700 hover:text-brand-600"
-              >
-                Explore the reference without a file <span aria-hidden="true">→</span>
-              </button>
-            </div>
-            <div className="space-y-4">
-              <FileUpload onFileSelect={handleFileSelect} disabled={!canUpload} />
-              <div className="flex items-start gap-2.5 px-1 text-xs leading-5 text-slate-500">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 20 20"
-                  className="mt-0.5 size-4 shrink-0 fill-none stroke-brand-700"
-                  strokeWidth="1.5"
-                >
-                  <path d="m10 2 6 2v5c0 4-6 7-6 7S4 13 4 9V4l6-2Z" strokeLinejoin="round" />
-                  <path d="m7 9 2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                <p>
-                  <span className="font-semibold text-slate-700">Your file stays yours.</span> All genetic data is
-                  processed on this device. No account or upload required.
-                </p>
-              </div>
-              {isDbLoading && (
-                <p className="px-1 text-xs leading-5 text-slate-500">
-                  Reference data is loading in the background. You can choose your file now.
-                </p>
-              )}
-            </div>
-          </section>
+          <StartAnalysis
+            disabled={!canUpload}
+            onFileSelect={handleFileSelect}
+            onBrowse={() => setMode("browse")}
+            onReferences={() => setMode("references")}
+          />
         )}
 
         {isProcessing && analysisProgress && (
@@ -455,24 +424,25 @@ function App() {
 
         {mode === "upload" && hasResults && !isProcessing && (
           <>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-              <div className="min-w-0">
+            <div className="mb-4 flex items-center gap-3 sm:mb-5 sm:gap-4">
+              <div className="hidden size-12 shrink-0 place-items-center rounded-xl border border-brand-100 bg-brand-50 text-brand-600 sm:grid">
+                {isSample ? <FlaskConical aria-hidden="true" /> : <FileText aria-hidden="true" />}
+              </div>
+              <div className="min-w-0 flex-1">
                 <h1
-                  className="truncate text-lg font-semibold tracking-tight text-slate-950"
+                  className="truncate text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl"
                   title={fileName ?? undefined}
                 >
-                  {fileName ?? "DNA analysis"}
+                  {isSample ? "Sample analysis" : (fileName ?? "DNA analysis")}
                 </h1>
                 {parseResult && (
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-[13px] text-slate-500">
+                    {isSample && <span className="font-semibold text-brand-700">Synthetic data · </span>}
                     {parseResult.report?.format === "pdf"
                       ? `${parseResult.report.pages.length.toLocaleString()} report pages read`
                       : `${parseResult.genotypes.length.toLocaleString()} ${parseResult.genotypes.length === 1 ? "variant" : "variants"} read`}
-                    {detectedFormat && (
-                      <>
-                        {" "}
-                        · <span className="capitalize">{detectedFormat.replaceAll("-", " ")}</span>
-                      </>
+                    {detectedFormat && !isSample && (
+                      <> · {getParser(detectedFormat)?.metadata.name ?? detectedFormat.toUpperCase()}</>
                     )}
                     {parseResult.errors.length > 0 && (
                       <> · {parseResult.errors.length.toLocaleString()} parse warnings</>
@@ -480,8 +450,14 @@ function App() {
                   </p>
                 )}
               </div>
-              <button type="button" onClick={handleReset} className="secondary-button shrink-0">
-                Analyze another file
+              <button
+                type="button"
+                onClick={handleReset}
+                className="secondary-button inline-flex shrink-0 items-center gap-2"
+              >
+                <FilePlus2 aria-hidden="true" className="size-4" />
+                <span className="hidden sm:inline">{isSample ? "Analyze your file" : "Analyze another file"}</span>
+                <span className="sm:hidden">New file</span>
               </button>
             </div>
             {parseResult?.warnings?.length ? (
@@ -495,7 +471,7 @@ function App() {
               </details>
             ) : null}
             {parseResult && parseResult.genotypes.length > 0 && (
-              <nav aria-label="Analysis results" className="mb-3 flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
+              <nav aria-label="Analysis results" className="analysis-nav">
                 {(["suggestions", "matches", "calls", ...(parseResult.report ? ["report" as const] : [])] as const).map(
                   (view) => (
                     <button
@@ -503,15 +479,12 @@ function App() {
                       type="button"
                       onClick={() => setResultView(view)}
                       aria-current={resultView === view ? "page" : undefined}
-                      className={twMerge(
-                        "cursor-pointer rounded-md px-4 py-2 text-sm font-medium",
-                        resultView === view
-                          ? "bg-white text-brand-700 shadow-sm"
-                          : "text-slate-500 hover:text-slate-900",
-                      )}
+                      className="nav-item"
                     >
                       {view === "suggestions"
-                        ? "About you"
+                        ? isSample
+                          ? "Sample traits"
+                          : "About you"
                         : view === "matches"
                           ? "Reference matches"
                           : view === "calls"
@@ -538,7 +511,11 @@ function App() {
               </div>
             )}
             {resultView === "report" && parseResult?.report && <ImportedReportView report={parseResult.report} />}
-            {resultView === "calls" && parseResult && <ImportedCallsView calls={parseResult.genotypes} />}
+            {resultView === "calls" && parseResult && (
+              <ViewBoundary>
+                <ImportedCallsView calls={parseResult.genotypes} />
+              </ViewBoundary>
+            )}
             {resultView === "suggestions" && parseResult?.traits && (
               <DNASuggestions
                 analysis={parseResult.traits}
@@ -549,32 +526,17 @@ function App() {
               />
             )}
             {resultView === "matches" && (
-              <ResultsDisplay
-                matches={matches ?? []}
-                genosets={genosets ?? []}
-                workerApi={workerApi!}
-                referenceRevision={references.revision}
-              />
+              <ViewBoundary>
+                <ResultsDisplay
+                  matches={matches ?? []}
+                  genosets={genosets ?? []}
+                  workerApi={workerApi!}
+                  referenceRevision={references.revision}
+                />
+              </ViewBoundary>
             )}
           </>
         )}
-
-        <footer
-          className={twMerge(
-            "mt-8 flex flex-wrap justify-between gap-2 text-[11px] leading-5 text-slate-400",
-            isLandingView && "border-t border-slate-200 pt-5",
-          )}
-        >
-          <span>A private workspace for genetic exploration.</span>
-          <button
-            type="button"
-            onClick={() => setMode("references")}
-            disabled={isProcessing}
-            className="cursor-pointer rounded-sm hover:text-brand-700"
-          >
-            SNPedia + {references.packs.filter((pack) => pack.enabled).length} additional datasets · Manage sources
-          </button>
-        </footer>
       </main>
     </div>
   );
