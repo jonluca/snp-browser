@@ -1,7 +1,7 @@
 import { ArrowRight, BookOpen, Database, ShieldCheck } from "lucide-react";
 import { FileUpload } from "./FileUpload";
 import { Helix } from "./Helix";
-import sample from "../data/sample.txt?raw";
+import { createDemoFile } from "../data/demoGenome";
 
 interface StartAnalysisProps {
   disabled: boolean;
@@ -31,7 +31,7 @@ export function StartAnalysis({ disabled, onFileSelect, onBrowse, onReferences }
       <FileUpload
         onFileSelect={onFileSelect}
         disabled={disabled}
-        onTrySample={() => onFileSelect(new File([sample], "Synthetic sample.txt", { type: "text/plain" }), true)}
+        onTrySample={() => onFileSelect(createDemoFile(), true)}
       />
       <section className="mt-7 sm:mt-[clamp(1.25rem,calc(12vh-72px),2.5rem)]">
         <h2 className="mb-3 text-lg font-semibold tracking-tight text-slate-950">Explore without a file</h2>

@@ -21,7 +21,13 @@ const result = (calls: UserGenotype[], id = "lactase-persistence") =>
 describe("curated trait analysis", () => {
   test("missing markers never become an absent-marker or normal result", () => {
     const analysis = analyzeTraits([]);
-    expect(analysis.summary).toEqual({ total: 6, matched: 0, missing: 6, conflicting: 0, unresolved: 0 });
+    expect(analysis.summary).toEqual({
+      total: TRAIT_RULES.length,
+      matched: 0,
+      missing: TRAIT_RULES.length,
+      conflicting: 0,
+      unresolved: 0,
+    });
     for (const trait of analysis.results) {
       expect(trait.prediction).toBeUndefined();
       expect(trait.genotype).toBeUndefined();
@@ -212,6 +218,54 @@ describe("curated trait analysis", () => {
       "blue over brown",
     );
     expect(analysis.results.find((trait) => trait.id === "ptc-bitterness")?.prediction?.label).toContain("stronger");
+  });
+
+  test.each([
+    ["floral-scent", "rs6591536", "11", "59211188", "59443715", "G", "G", "A"],
+    ["asparagus-odor", "rs4481887", "1", "248496863", "248333561", "A", "A", "G"],
+    ["cilantro-soap", "rs72921001", "11", "6889648", "6868417", "C", "A", "C"],
+    ["hair-thickness", "rs3827760", "2", "109513601", "108897145", "A", "G", "A"],
+    ["hair-shape", "rs11803731", "1", "152083325", "152110849", "A", "T", "A"],
+  ])(
+    "checks both published loci and forward allele direction for %s",
+    (id, rsid, chromosome, b37, b38, ref, effect, other) => {
+      for (const [assembly, position] of [
+        ["GRCh37", b37],
+        ["GRCh38", b38],
+      ] as const) {
+        const call: UserGenotype = {
+          rsid,
+          chromosome,
+          assembly,
+          position,
+          ref,
+          genotype: effect + other,
+          strand: "plus",
+        };
+        expect(result([call], id).prediction?.markerEffect).toBe("present");
+        expect(result([{ ...call, genotype: effect + effect }], id).prediction?.markerEffect).toBe("present");
+        expect(result([{ ...call, genotype: other + other }], id).prediction?.markerEffect).toBe("absent");
+        expect(result([{ ...call, strand: "unknown" }], id).status).toBe("unresolved");
+        expect(result([{ ...call, position: position === b37 ? b38 : b37 }], id).status).toBe("conflicting");
+      }
+    },
+  );
+
+  test("floral scent sensitivity excludes rare alternate alleles and uses the sensitive genomic reference", () => {
+    const marker = {
+      rsid: "rs6591536",
+      chromosome: "11",
+      assembly: "GRCh38",
+      position: "59443715",
+      strand: "plus",
+      ref: "G",
+    } as const;
+    const sensitivity = (genotype: string) => result([{ ...marker, genotype }], "floral-scent");
+    expect(sensitivity("AG").prediction?.label).toContain("Greater sensitivity");
+    expect(sensitivity("GG").prediction).toEqual(sensitivity("AG").prediction);
+    expect(sensitivity("AA").prediction?.label).toContain("Lower sensitivity");
+    expect(sensitivity("CG").issues).toContain("unexpected-allele");
+    expect(sensitivity("TG").prediction).toBeUndefined();
   });
 
   test("every rule has exactly the three diploid outcomes and reviewable primary evidence", () => {

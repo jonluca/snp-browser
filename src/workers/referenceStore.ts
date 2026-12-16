@@ -559,6 +559,15 @@ export class ReferenceStore {
         if (annotation.matchType === "allele") summary.alleleCount++;
         if (annotation.matchType === "unresolved") summary.unresolvedCount++;
         if (annotation.gene && !summary.genes.includes(annotation.gene)) summary.genes.push(annotation.gene);
+        if (annotation.source === "gnomad" && annotation.matchType === "allele" && !ambiguous.has(key)) {
+          // Per-cohort fields can be kilobytes per SNP. Leave them in the reference
+          // store for detail queries rather than cloning them for every matched call.
+          const { AF, AC, AN, FILTER, sourceVersion, upstreamRelease } = annotation.fields;
+          (summary.frequencies ??= []).push({
+            ...annotation,
+            fields: { AF, AC, AN, FILTER, sourceVersion, upstreamRelease },
+          });
+        }
         addAnnotationInterpretation(summary, annotation);
         summaries.set(key, { ...summary, ambiguous: ambiguous.has(key) });
         if (!summaryOnly) {

@@ -473,7 +473,11 @@ test("manifest validation rejects oversized assets, duplicates, and unsafe URLs"
 });
 
 test("coordinate-only gnomAD annotations match an exact known build and remain absent for unknown or different builds", async () => {
-  const row = annotation("frequency", "", { source: "gnomad", rsid: undefined, fields: { AF: 0.01 } });
+  const row = annotation("frequency", "", {
+    source: "gnomad",
+    rsid: undefined,
+    fields: { AF: 0.01, AC: 10, AN: 1000, FILTER: "PASS", AC_XY: 4 },
+  });
   const source = await pack("gnomad", [[row]]);
   addRouting(source, [[row]]);
   serveCatalog([source]);
@@ -484,6 +488,14 @@ test("coordinate-only gnomAD annotations match an exact known build and remain a
   const known = await references.match([user], () => undefined);
   expect(known.evidence.get(user.rsid)?.[0]).toMatchObject({ id: "frequency", matchType: "allele" });
   expect(known.summaries.get(user.rsid)).toMatchObject({ count: 1, alleleCount: 1, ambiguous: false });
+  const compact = await references.match([user], () => undefined, true);
+  const frequencies = compact.summaries.get(user.rsid)?.frequencies;
+  expect(frequencies).toHaveLength(1);
+  expect(frequencies?.[0].fields).toMatchObject({ AF: 0.01, AC: 10, AN: 1000, FILTER: "PASS", sourceVersion: "v1" });
+  expect(frequencies?.[0].fields).not.toHaveProperty("AC_XY");
+  expect(compact.evidence.size).toBe(0);
+  const referenceOnly = await references.match([{ ...user, genotype: "AA" }], () => undefined, true);
+  expect(referenceOnly.summaries.get(user.rsid)?.frequencies).toBeUndefined();
   for (const assembly of [undefined, "GRCh37"] as const) {
     const unresolved = await references.match([{ ...user, assembly }], () => undefined);
     expect(unresolved.evidence.size).toBe(0);
@@ -648,6 +660,7 @@ test("coordinate IDs retain global ID conflicts even when their input loci disag
     unresolvedCount: 1,
   });
   expect(result.evidence.get(calls[0].rsid.toLowerCase())?.[0].matchType).toBe("unresolved");
+  expect(result.summaries.get(calls[0].rsid.toLowerCase())?.frequencies).toBeUndefined();
 });
 
 test("canceling during final cache.put preserves the enabled release and removes the canceled pack", async () => {

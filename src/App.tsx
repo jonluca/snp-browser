@@ -6,7 +6,9 @@ import { BookOpen, Database, FilePlus2, FileText, FlaskConical, Upload } from "l
 import { getParser } from "./parsers";
 import mark from "./assets/mark.svg";
 import { StartAnalysis } from "./components/StartAnalysis";
-import { ViewBoundary } from "./components/AnalysisPanel";
+import { AnalysisNavigation, IncludedSources } from "./components/AnalysisNavigation";
+import { isExplorer, type ResultView } from "./data/analysisViews";
+import { AnalysisPanel, FileComparison, ViewBoundary } from "./components/AnalysisPanel";
 import { ImportedReportView } from "./components/ImportedReportView";
 import { ReferenceLibrary } from "./components/ReferenceLibrary";
 import { DNASuggestions } from "./components/DNASuggestions";
@@ -39,7 +41,14 @@ function App() {
   const processingRef = useRef(false);
   const [parseResult, setParseResult] = useState<ParseResult | null>(null);
   const [detectedFormat, setDetectedFormat] = useState<string | null>(null);
-  const [resultView, setResultView] = useState<"suggestions" | "matches" | "calls" | "report">("suggestions");
+  const [resultView, setResultView] = useState<ResultView>("suggestions");
+  const [initialMatch, setInitialMatch] = useState<MatchedSNP>();
+  const [compareOpened, setCompareOpened] = useState(false);
+  const selectView = useCallback((view: ResultView, match?: MatchedSNP) => {
+    if (view === "compare") setCompareOpened(true);
+    setInitialMatch(match);
+    setResultView(view);
+  }, []);
   const [isParsing, setIsParsing] = useState(false);
   const [matches, setMatches] = useState<MatchedSNP[] | null>(null);
   const [genosets, setGenosets] = useState<MatchedGenoset[] | null>(null);
@@ -232,6 +241,8 @@ function App() {
     setIsSample(false);
     setParseResult(null);
     setDetectedFormat(null);
+    setCompareOpened(false);
+    setInitialMatch(undefined);
     setResultView("suggestions");
     setMatches(null);
     setGenosets(null);
@@ -394,6 +405,19 @@ function App() {
           />
         )}
 
+        {mode === "references" && !isProcessing && (
+          <IncludedSources
+            onSelect={
+              parseResult?.genotypes.length
+                ? (view) => {
+                    selectView(view);
+                    setMode("upload");
+                  }
+                : undefined
+            }
+          />
+        )}
+
         {isLandingView && (
           <StartAnalysis
             disabled={!canUpload}
@@ -418,7 +442,7 @@ function App() {
             packs={references.packs}
             matching
             onReferences={() => setMode("references")}
-            onMatches={() => setResultView("matches")}
+            onMatches={() => selectView("matches")}
           />
         )}
 
@@ -471,29 +495,12 @@ function App() {
               </details>
             ) : null}
             {parseResult && parseResult.genotypes.length > 0 && (
-              <nav aria-label="Analysis results" className="analysis-nav">
-                {(["suggestions", "matches", "calls", ...(parseResult.report ? ["report" as const] : [])] as const).map(
-                  (view) => (
-                    <button
-                      key={view}
-                      type="button"
-                      onClick={() => setResultView(view)}
-                      aria-current={resultView === view ? "page" : undefined}
-                      className="nav-item"
-                    >
-                      {view === "suggestions"
-                        ? isSample
-                          ? "Sample traits"
-                          : "About you"
-                        : view === "matches"
-                          ? "Reference matches"
-                          : view === "calls"
-                            ? "Imported calls"
-                            : "Source report"}
-                    </button>
-                  ),
-                )}
-              </nav>
+              <AnalysisNavigation
+                isSample={isSample}
+                hasReport={Boolean(parseResult.report)}
+                view={resultView}
+                onSelect={selectView}
+              />
             )}
             {parseResult && parseResult.genotypes.length > 0 && analyzedReferenceRevision !== references.revision && (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3">
@@ -510,6 +517,14 @@ function App() {
                 </button>
               </div>
             )}
+            {parseResult && (isExplorer(resultView) || resultView === "chromosomes") && (
+              <AnalysisPanel
+                view={resultView}
+                calls={parseResult.genotypes}
+                matches={matches ?? []}
+                onMatch={(match) => selectView("matches", match)}
+              />
+            )}
             {resultView === "report" && parseResult?.report && <ImportedReportView report={parseResult.report} />}
             {resultView === "calls" && parseResult && (
               <ViewBoundary>
@@ -522,12 +537,13 @@ function App() {
                 haplogroups={parseResult.haplogroups}
                 packs={references.packs}
                 onReferences={() => setMode("references")}
-                onMatches={() => setResultView("matches")}
+                onMatches={() => selectView("matches")}
               />
             )}
             {resultView === "matches" && (
               <ViewBoundary>
                 <ResultsDisplay
+                  initialMatch={initialMatch}
                   matches={matches ?? []}
                   genosets={genosets ?? []}
                   workerApi={workerApi!}
@@ -536,6 +552,11 @@ function App() {
               </ViewBoundary>
             )}
           </>
+        )}
+        {compareOpened && parseResult && (
+          <div hidden={mode !== "upload" || isProcessing || resultView !== "compare"}>
+            <FileComparison calls={parseResult.genotypes} fileName={fileName ?? "DNA file"} isDemo={isSample} />
+          </div>
         )}
       </main>
     </div>

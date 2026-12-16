@@ -26,9 +26,13 @@ When replacing older uncompressed packs, reload the app and use **Data sources â
 
 See [reference preparation and publishing](docs/reference-data.md) for reproducible source adapters, coverage, source terms, and static deployment. Binary reference files are excluded from Git. The tracked `.env.production` configures production builds to request `https://static.snpbrowser.com/references/manifest-v2.json` from R2, so they do not need or bundle local reference binaries. Development uses the local `/references/manifest-v2.json` by default. When explicitly building with a local catalog, only its selected assets and provenance are copied.
 
-The [browser workspace guide](docs/browser-workspace.md) explains the six evidence-backed **About you** trait suggestions, compact new source packs, and offline behavior. Production builds save public app files for offline use; personal DNA and findings stay in tab memory and must be reopened after a reload.
+Choose **Try sample** to explore a fictional set of calls without providing a file. The [browser workspace guide](docs/browser-workspace.md) covers all 11 single-marker traits and the built-in research panels. Personal DNA and findings stay in tab memory. After reloading, reopen the file to start again.
 
 ## Features
+
+- **Explore DNA** includes four [GWAS topics](docs/research-topics.md), three [marker combinations](docs/marker-combinations.md), [allele rarity](docs/rarity.md), [1000 Genomes population frequencies and linkage](docs/populations.md), [GTEx and eQTL Catalogue associations](docs/expression.md), [ancient DNA](docs/ancient-dna.md), and [changes across three ClinVar releases](docs/clinvar-history.md). The built-in panels cover selected public records and work offline once the app is saved.
+- **[Chromosomes](docs/chromosomes.md)** maps imported calls and matched evidence by genome build. Zoom to a region and open the corresponding reference record.
+- **[Compare files](docs/compare-files.md)** shows where two exports from the same person agree, disagree, or add new coverage. Try the second synthetic export to explore the comparison.
 
 - **Multi-Format Support**: Automatically detects and parses DNA data from multiple providers
   - 23andMe (TXT, CSV)

@@ -1,7 +1,7 @@
 import type { GenomeAssembly } from "./annotations";
 
 export type TraitStatus = "matched" | "missing" | "conflicting" | "unresolved";
-export type TraitCategory = "Appearance" | "Taste" | "Metabolism";
+export type TraitCategory = "Appearance" | "Taste" | "Smell" | "Metabolism";
 
 export interface TraitCitation {
   title: string;

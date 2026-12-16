@@ -46,6 +46,7 @@ const REVIEW_GROUPS: { priority: ReviewPriority; title: string; description: str
 ];
 
 interface ResultsDisplayProps {
+  initialMatch?: MatchedSNP;
   matches: MatchedSNP[];
   genosets: MatchedGenoset[];
   workerApi: Remote<SNPMatcherWorkerApi>;
@@ -123,7 +124,7 @@ const hasAlleleAnnotation = (match: MatchedSNP) =>
   !match.annotationSummary?.ambiguous &&
   Boolean(match.genotypeData || match.annotationSummary?.alleleCount);
 
-export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision }: ResultsDisplayProps) {
+export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision, initialMatch }: ResultsDisplayProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("snps");
   const [searchTerm, setSearchTerm] = useState("");
   const [onlyWithGenotype, setOnlyWithGenotype] = useState(false);
@@ -141,7 +142,9 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
       })),
     [matches],
   );
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    initialMatch ? (matchRows.find((row) => row.match === initialMatch)?.key ?? null) : null,
+  );
   const reviewCounts = useMemo(() => {
     const counts: Record<ReviewPriority, number> = { review: 0, research: 0, context: 0 };
     for (const row of matchRows) counts[row.finding.priority]++;
@@ -442,6 +445,14 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                 <Virtuoso
                   style={{ height: "100%" }}
                   totalCount={filteredRows.length}
+                  initialTopMostItemIndex={
+                    initialMatch
+                      ? Math.max(
+                          0,
+                          filteredRows.findIndex((row) => row.match === initialMatch),
+                        )
+                      : 0
+                  }
                   computeItemKey={(index) => filteredRows[index].key}
                   itemContent={itemContent}
                 />

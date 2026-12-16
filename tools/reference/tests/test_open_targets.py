@@ -187,7 +187,7 @@ class PackTests(unittest.TestCase):
             self.assertEqual(ot.build.sha256_file(binary), shard["sha256"])
             database_path = Path(temp) / "verify.sqlite"
             database_path.write_bytes(gzip.decompress(binary.read_bytes()))
-            with sqlite3.connect(database_path) as database:
+            with contextlib.closing(sqlite3.connect(database_path)) as database:
                 self.assertEqual(database.execute("PRAGMA quick_check").fetchone()[0], "ok")
                 self.assertEqual(database.execute("SELECT COUNT(*) FROM annotations WHERE scope='variant'").fetchone()[0], 6)
             provenance = json.loads((root / "provenance.json").read_text())

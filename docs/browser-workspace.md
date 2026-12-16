@@ -2,11 +2,34 @@
 
 All personal DNA parsing, reference matching, trait suggestions, browsing, and CSV export run on the user's device. Python tools prepare public reference assets before publication; they never run a personal analysis service. The browser only requests public app files, catalog URLs, and versioned reference shards. It does not put personal variants into upstream requests.
 
+## Try a sample
+
+Choose **Try sample** on the start page. The sample is a fictional GRCh37 export with deliberately chosen genotypes. It uses real public marker locations, including sites in the [AADR panel](aadr.md). Its allele pairs were chosen for demonstrations independently of the reference individuals. The sample is processed through the same importer and matching code as a local file. It is unsuitable for estimating typical carrier frequencies or testing the accuracy of predictions.
+
+- In **Explore DNA**, choose **Research topics**, open **Coffee**, and turn on **Only IDs in my file** to find `rs1260326`. Expand the marker to see the study design and sample.
+- Open **Chromosomes**, select a region and filter to **With matches**. Opening a result takes you to its exact reference entry. See the [map guide](chromosomes.md) for details.
+- In **Compare files**, choose **Compare with second demo**. The second synthetic export changes one genotype, omits one marker and adds two others. Open the same view with a personal file to [compare two exports locally](compare-files.md). Clearing the comparison removes the second file. Starting over clears both files.
+- Use **Data sources → Included with the app** for shortcuts to the research panels. On a phone the **Explore** selector switches between panels.
+
 ## About you
 
-After importing a DNA file, the default panel presents six curated everyday trait tendencies: lactose digestion, earwax type, eye pigmentation, bitter taste, freckling, and alcohol flushing. Each card includes the observed marker, primary research, population context, allele mapping, and limitations. Suggestions become available after parsing while reference matching continues.
+The default panel presents [11 everyday traits](trait-markers.md). It covers lactose digestion, earwax type, eye pigmentation, bitter taste, freckling, alcohol flushing, floral scent sensitivity, asparagus odor detection, cilantro taste, hair thickness and hair shape. Each card includes the observed marker, primary research, population context, allele mapping, and limitations. Suggestions become available after parsing while reference matching continues.
 
 The rules require a known genome build, matching chromosome/position, explicit strand orientation, and compatible alleles. Missing markers, unresolved orientation, no-calls, and conflicting duplicates do not produce a guess. These are single-marker associations, not ancestry estimates, diagnoses, or personal risk scores. Rule versions and evidence travel with the local CSV export.
+
+## Explore DNA
+
+These views use fixed public extracts that ship with the application. Each panel explains its inclusion criteria. A missing entry can mean the file lacked a marker, the panel omitted it, or the available data could not establish its identity.
+
+| View                                          | What you can explore                                                                                                                                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Research topics](research-topics.md)         | 1,937 published associations for body clock, sleep duration, coffee and mosquito bites. An rsID overlap shows that a site was studied. Effect alleles remain unverified.                                            |
+| [Marker combinations](marker-combinations.md) | Three checklists for bitterness, pigmentation and lactase persistence. Each lists missing or uncertain markers and explains what remains unknown without phase.                                                     |
+| [Rarest variants](rarity.md)                  | Alternate allele frequencies across [83 selected gnomAD regions](gnomad-panel.md) on chromosomes 1–22, X and Y. The panel covers a small fraction of the genome. Downloaded gnomAD matches have a separate ranking. |
+| [Populations](populations.md)                 | Compare 176 selected markers across 26 reference populations and explore how often neighboring alleles occur together.                                                                                              |
+| [Gene expression](expression.md)              | Tissue-level research from GTEx and the eQTL Catalogue. The studies cannot measure your individual RNA levels.                                                                                                      |
+| [Ancient DNA](ancient-dna.md)                 | Inspect ten published archaic markers or compare sites with five [ancient reference individuals](aadr.md). Shared alleles do not determine ancestry or kinship.                                                     |
+| [ClinVar history](clinvar-history.md)         | Compare December 2025, September 2026 and December 2026 classifications and review status for selected single-condition records. The dates refer to public releases. No personal history needs to be saved.         |
 
 ## Optional public data
 

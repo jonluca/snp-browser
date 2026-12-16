@@ -1,5 +1,22 @@
 import { useState } from "react";
-import { ArrowRight, ChevronDown, Dna, Download, Ear, Eye, Leaf, Milk, Sun, Wine, type LucideIcon } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  Dna,
+  Download,
+  Ear,
+  Eye,
+  Flower2,
+  Leaf,
+  Milk,
+  Salad,
+  Scissors,
+  Sprout,
+  Sun,
+  Waves,
+  Wine,
+  type LucideIcon,
+} from "lucide-react";
 import type { TraitAnalysis, TraitResult } from "../types/traits";
 import type { ReferencePackState } from "../types/annotations";
 import type { HaplogroupAnalysis } from "../types/haplogroups";
@@ -20,6 +37,11 @@ const TRAIT_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
   "ptc-bitterness": { icon: Leaf, color: "bg-emerald-50 text-emerald-700" },
   freckling: { icon: Sun, color: "bg-amber-50 text-amber-700" },
   "alcohol-flushing": { icon: Wine, color: "bg-rose-50 text-rose-700" },
+  "floral-scent": { icon: Flower2, color: "bg-fuchsia-50 text-fuchsia-700" },
+  "asparagus-odor": { icon: Sprout, color: "bg-lime-50 text-lime-700" },
+  "cilantro-soap": { icon: Salad, color: "bg-green-50 text-green-700" },
+  "hair-thickness": { icon: Scissors, color: "bg-orange-50 text-orange-700" },
+  "hair-shape": { icon: Waves, color: "bg-indigo-50 text-indigo-700" },
 };
 
 function TraitCard({ result }: { result: TraitResult }) {

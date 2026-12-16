@@ -299,7 +299,11 @@ export function ReferenceLibrary({
             {!packs.length && (
               <p className="font-semibold text-slate-900">The optional reference catalog couldn’t load.</p>
             )}
-            <p>{!packs.length && error === "Failed to fetch" ? "Check your connection and try again." : error}</p>
+            <p>
+              {!packs.length && error === "Failed to fetch"
+                ? "Check your connection and try again. You can still use the included datasets below."
+                : error}
+            </p>
           </div>
           <button type="button" onClick={onRetry} disabled={loading || busy} className="secondary-button">
             Retry loading library

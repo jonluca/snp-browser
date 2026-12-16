@@ -47,6 +47,8 @@ export interface AnnotationMatchSummary {
   alleleCount: number;
   unresolvedCount: number;
   genes: string[];
+  /** Exact gnomAD allele matches. Keep only the site-wide counts needed by the rarity view. */
+  frequencies?: VariantAnnotation[];
   /** Compact interpretation signals; never carries source articles into genome-wide result lists. */
   interpretation?: AnnotationInterpretationSummary;
 }
