@@ -11,29 +11,29 @@ export const REFERENCE_CATEGORIES: Record<ReferenceCategory, string> = {
 };
 
 export const REFERENCE_SOURCE_INFO: Record<AnnotationSource, { category: ReferenceCategory; use: string }> = {
-  hpo: { category: "genes", use: "Explore documented clinical features linked to genes and diseases, retaining source evidence and exceptions." },
+  hpo: { category: "genes", use: "Find symptoms linked to genes and diseases." },
   clinvar: {
     category: "clinical",
-    use: "Compare called alleles with submitted clinical classifications and review status.",
+    use: "See how labs classify variants and who reviewed them.",
   },
-  clingen: { category: "genes", use: "See expert assessments of how strongly a gene is linked to a disease." },
+  clingen: { category: "genes", use: "See how strongly experts link a gene to a disease." },
   orphanet: {
     category: "genes",
-    use: "Explore curated rare-disease associations for genes represented in your matches.",
+    use: "Find genes linked to rare diseases.",
   },
-  panelapp: { category: "genes", use: "Explore expert-reviewed gene panels and their evidence ratings." },
-  uniprot: { category: "function", use: "Read literature-curated protein variant and disease context." },
+  panelapp: { category: "genes", use: "See which genes experts include in testing panels." },
+  uniprot: { category: "function", use: "Explore protein changes and related diseases." },
   opentargets: {
     category: "associations",
-    use: "Explore fine-mapped study associations with their source evidence and uncertainty.",
+    use: "See which variants may explain a study finding.",
   },
   gwas: {
     category: "associations",
-    use: "Find published trait and disease associations, with study population and reported effects.",
+    use: "Find studies linking variants to traits or diseases.",
   },
-  dbsnp: { category: "function", use: "Resolve public variant identifiers, aliases, and assembly-specific alleles." },
-  gnomad: { category: "function", use: "See how often a called allele was observed in reference populations." },
-  ensembl: { category: "function", use: "Explore precomputed gene, transcript, and protein consequences." },
-  clinpgx: { category: "medication", use: "Explore curated gene and variant evidence relating to drug response." },
-  cpic: { category: "medication", use: "Find gene–drug guidelines without assuming a drug-response phenotype." },
+  dbsnp: { category: "function", use: "Look up variant IDs and names across genome versions." },
+  gnomad: { category: "function", use: "See how common a variant is in different groups." },
+  ensembl: { category: "function", use: "Explore how a variant might affect genes and proteins." },
+  clinpgx: { category: "medication", use: "Find studies on genes and medication response." },
+  cpic: { category: "medication", use: "Read gene-based prescribing guidelines. Individual responses vary." },
 };

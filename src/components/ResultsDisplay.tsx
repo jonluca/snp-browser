@@ -6,6 +6,7 @@ import type { MatchedSNP, MatchedGenoset } from "../types/snp";
 import { buildCsv, downloadCsvFile, type CsvColumn } from "../utils/csvExport";
 import { getVariantPresentation, plainWikiText } from "../utils/variantPresentation";
 import { WikiContent } from "./WikiContent";
+import { Details } from "./Details";
 import { GenosetDisplay } from "./GenosetDisplay";
 import { AnnotationDetails } from "./AnnotationDetails";
 import { useQuery } from "@tanstack/react-query";
@@ -27,19 +28,19 @@ type SortMode = "priority" | "magnitude" | "rsid";
 const REVIEW_GROUPS: { priority: ReviewPriority; title: string; description: string; color: string }[] = [
   {
     priority: "review",
-    title: "Professional review",
+    title: "For review",
     description: "Matched findings to discuss",
     color: "bg-amber-400",
   },
   {
     priority: "research",
-    title: "Worth exploring",
+    title: "Research",
     description: "Research interest or uncertainty",
     color: "bg-sky-400",
   },
   {
     priority: "context",
-    title: "Background context",
+    title: "Background",
     description: "Limited or general information",
     color: "bg-slate-400",
   },
@@ -58,11 +59,14 @@ const rsidCollator = new Intl.Collator(undefined, { numeric: true });
 
 function presentMatch(match: MatchedSNP) {
   const { geneSymbol, summary } = match.parsedData;
-  const preview = plainWikiText(summary ?? "");
-  const fallback = geneSymbol == null || !preview ? getVariantPresentation(match.snpData) : undefined;
+  const sourceSummary = plainWikiText(summary ?? "");
+  const fallback = geneSymbol == null || !sourceSummary ? getVariantPresentation(match.snpData) : undefined;
   return {
     gene: plainWikiText(geneSymbol ?? fallback?.geneSymbol ?? ""),
-    preview: preview || fallback?.preview,
+    sourceSummary,
+    preview: match.snpData.referenceSource
+      ? match.annotationSummary?.sources.map((source) => ANNOTATION_SOURCE_NAMES[source]).join(" · ")
+      : sourceSummary || fallback?.preview,
   };
 }
 
@@ -192,6 +196,11 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
   const selectedRow = selectedId === null ? undefined : filteredRows.find((row) => row.key === selectedId);
   const selectedSNP = selectedRow?.match;
   const selectedPresentation = selectedSNP ? presentMatch(selectedSNP) : undefined;
+  // The parsed summary may come from the general article. Only feature text from a matched genotype.
+  const genotypeSummary = selectedSNP?.genotypeData
+    ? plainWikiText(extractSnpediaFields(selectedSNP.genotypeData.content).summary ?? "")
+    : "";
+  const showSummary = Boolean(genotypeSummary && genotypeSummary.length <= 180);
   const annotationDetails = useQuery({
     queryKey: [
       "matched-annotations",
@@ -225,56 +234,48 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
   };
 
   const itemContent = (index: number) => {
-    const { match, key, finding, interest } = filteredRows[index];
+    const { match, key, finding } = filteredRows[index];
     const presentation = presentMatch(match);
-    const isSelected = selectedId === key;
 
     return (
       <button
         type="button"
-        aria-pressed={isSelected}
-        aria-label={`View ${match.rsid.toUpperCase()}, genotype ${match.genotype.toUpperCase()}${match.genotypeData ? `, SNPedia record ${match.genotypeData.id}` : ""}`}
+        aria-pressed={selectedId === key}
         className="variant-row"
         onClick={() => setSelectedId(key)}
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <span
-              title={match.rsid}
-              className="min-w-0 font-mono text-sm font-semibold text-slate-900 [overflow-wrap:anywhere]"
-            >
-              {variantLabel(match)}
-            </span>
-            {presentation.gene && (
-              <span className="truncate text-xs font-medium text-slate-500">{presentation.gene}</span>
-            )}
-          </div>
+        <span className="flex items-center gap-3">
           <span
-            className="max-w-[45%] shrink-0 truncate rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-slate-700"
+            className="min-w-0 font-mono text-sm font-semibold text-slate-900 [overflow-wrap:anywhere]"
+            title={match.rsid}
+          >
+            {variantLabel(match)}
+          </span>
+          {presentation.gene && (
+            <span className="truncate text-sm font-medium text-slate-600">{presentation.gene}</span>
+          )}
+          <span
+            className="ml-auto max-w-[40%] shrink-0 truncate font-mono text-sm text-slate-600"
             title={match.genotype.toUpperCase()}
           >
+            <span className="sr-only">Genotype </span>
             {match.genotype.toUpperCase()}
           </span>
-        </div>
-        <div className="mt-2.5">
-          <ReviewBadge finding={finding} />
-        </div>
-        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">
-          {presentation.preview || "Explore the available reference evidence for this variant."}
-        </p>
-        <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">{finding.reason}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-slate-500">
-          {interest.value !== undefined && (
-            <span title="SNPedia's editorial measure of interest; not a probability or risk score.">
-              {interest.label} <span className="text-slate-800">{interest.value}</span>
-            </span>
+          <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 text-brand-600" />
+        </span>
+        {match.genotypeData && <span className="sr-only">SNPedia record {match.genotypeData.id}</span>}
+        {presentation.preview && (
+          <span className="mt-1.5 line-clamp-2 text-sm leading-5 text-slate-700 [overflow-wrap:anywhere]">
+            {presentation.preview}
+          </span>
+        )}
+        <span className="mt-2 flex flex-wrap items-center gap-2">
+          {hasAlleleAnnotation(match) || finding.priority !== "context" ? (
+            <ReviewBadge finding={finding} />
+          ) : (
+            <span className="tag">{finding.matchLabel}</span>
           )}
-          <span>{finding.matchLabel}</span>
-          {match.annotationSummary && (
-            <span>{match.annotationSummary.sources.map((source) => ANNOTATION_SOURCE_NAMES[source]).join(" · ")}</span>
-          )}
-          <ArrowRight aria-hidden="true" className="ml-auto size-3.5 text-brand-600" />
-        </div>
+        </span>
       </button>
     );
   };
@@ -283,7 +284,8 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
     <div className="flex min-w-0 flex-col gap-4">
       {genosets.length > 0 && (
         <div
-          className="inline-flex max-w-full self-start gap-1 rounded-xl border border-slate-200 bg-white p-1"
+          className="inline-flex max-w-full flex-wrap self-start gap-1 rounded-xl border border-slate-200 bg-white p-1"
+          role="group"
           aria-label="Result type"
         >
           <button
@@ -306,7 +308,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
               viewMode === "genosets" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-50",
             )}
           >
-            Related genosets <span className="ml-1 text-xs opacity-65">{genosets.length.toLocaleString()}</span>
+            Combinations <span className="ml-1 text-xs opacity-65">{genosets.length.toLocaleString()}</span>
           </button>
         </div>
       )}
@@ -318,9 +320,10 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
               <div>
                 <h2 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Reference matches</h2>
                 <p className="mt-1 text-sm leading-6 text-slate-600">
-                  {variantCount.toLocaleString()} {variantCount === 1 ? "variant" : "variants"} in enabled references
-                  {" · "}
-                  {annotatedCount.toLocaleString()} with an allele or genotype annotation
+                  {variantCount === 0
+                    ? "No variants matched your sources."
+                    : `${annotatedCount.toLocaleString()} of ${variantCount.toLocaleString()} ${variantCount === 1 ? "variant matches" : "variants match"} by allele or genotype.`}{" "}
+                  A match alone can’t diagnose a condition.
                 </p>
               </div>
               <button
@@ -345,7 +348,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                     setSelectedId(null);
                   }}
                 >
-                  <option value="all">All records ({matchRows.length.toLocaleString()})</option>
+                  <option value="all">All ({matchRows.length.toLocaleString()})</option>
                   {REVIEW_GROUPS.map((group) => (
                     <option key={group.priority} value={group.priority}>
                       {group.title} ({reviewCounts[group.priority].toLocaleString()})
@@ -366,7 +369,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                     }}
                     className="filter-chip"
                   >
-                    All records <span className="tabular-nums">{matchRows.length.toLocaleString()}</span>
+                    All <span className="tabular-nums">{matchRows.length.toLocaleString()}</span>
                   </button>
                   {REVIEW_GROUPS.map((group) => (
                     <button
@@ -386,8 +389,12 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                     </button>
                   ))}
                 </div>
-                <span aria-live="polite" className="text-xs tabular-nums text-slate-500">
-                  {filteredRows.length.toLocaleString()} {filteredRows.length === 1 ? "record" : "records"} shown
+                <span aria-live="polite" className="text-sm tabular-nums text-slate-600">
+                  {filteredRows.length !== matchRows.length && (
+                    <>
+                      {filteredRows.length.toLocaleString()} {filteredRows.length === 1 ? "record" : "records"}
+                    </>
+                  )}
                 </span>
               </div>
               <div className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto]">
@@ -399,8 +406,8 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                   <input
                     ref={searchRef}
                     type="search"
-                    aria-label="Search matching SNPs"
-                    placeholder="Search a variant, gene, or keyword"
+                    aria-label="Search matching variants"
+                    placeholder="Search by gene, ID or keyword"
                     value={searchTerm}
                     onChange={(event) => {
                       setSearchTerm(event.target.value);
@@ -416,7 +423,7 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                   className="field-control sm:w-52"
                 >
                   <option value="priority">Review priority</option>
-                  <option value="magnitude">SNPedia interest: high to low</option>
+                  <option value="magnitude">SNPedia interest ↓</option>
                   <option value="rsid">Variant ID</option>
                 </select>
                 <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-slate-600 sm:col-span-2 lg:col-span-1 lg:pl-2">
@@ -429,13 +436,10 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                     }}
                     className="size-4 rounded border-slate-300 accent-brand-600"
                   />
-                  With allele or genotype annotations
+                  Allele or genotype matches only
                 </label>
               </div>
-              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs leading-5 text-slate-500">
-                <p>Results cover this file and enabled sources only. An empty list cannot rule out a condition.</p>
-                <ReviewGuide />
-              </div>
+              <ReviewGuide />
             </div>
           </div>
 
@@ -469,8 +473,8 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                   </h3>
                   <p className="mt-2 max-w-64 text-sm leading-relaxed text-slate-500">
                     {matches.length
-                      ? "Try another review group, change your keyword, or clear the filters."
-                      : "No variants in this file match the currently enabled reference datasets."}
+                      ? "Try a different search or clear the filters."
+                      : "None of the enabled sources matched this file. An empty list can’t rule out a condition."}
                   </p>
                   {matches.length > 0 && (
                     <button type="button" onClick={clearFilters} className="secondary-button mt-5">
@@ -485,8 +489,8 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
               ref={detailPaneRef}
               className={twMerge("workspace-detail p-5 sm:p-7", !selectedSNP && "hidden lg:block")}
             >
-              {selectedSNP && selectedPresentation ? (
-                <article>
+              {selectedSNP && selectedRow && selectedPresentation ? (
+                <article key={selectedRow.key}>
                   <button
                     type="button"
                     onClick={() => {
@@ -519,87 +523,97 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                       </a>
                     )}
                   </div>
-                  {selectedRow && <FindingSummary finding={selectedRow.finding} />}
-                  <p className="section-label mt-6">Source summary</p>
-                  <p className="mt-2 text-base leading-relaxed text-slate-800">
-                    {selectedPresentation.preview ||
-                      "No summary is available for this variant. Explore the research notes below."}
-                  </p>
-                  <dl
-                    className={twMerge(
-                      "my-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200",
-                      !selectedSNP.snpData.referenceSource && "sm:grid-cols-4",
-                    )}
-                  >
-                    <div className="bg-brand-50 p-3.5">
-                      <dt className="text-[11px] font-medium text-brand-700">Your genotype</dt>
-                      <dd className="mt-1 break-all font-mono text-lg font-semibold text-brand-700">
+                  <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-slate-600 [overflow-wrap:anywhere]">
+                    <p>
+                      Your genotype{" "}
+                      <span className="font-mono font-semibold text-slate-900">
                         {selectedSNP.genotype.toUpperCase()}
-                      </dd>
-                    </div>
-                    <div className="bg-white p-3.5">
-                      <dt className="text-[11px] font-medium text-slate-500">Gene</dt>
-                      <dd className="mt-1 break-words text-sm font-semibold text-slate-800">
-                        {selectedPresentation.gene || "Not listed"}
-                      </dd>
-                    </div>
-                    {!selectedSNP.snpData.referenceSource && (
-                      <>
-                        <div
-                          className="bg-white p-3.5"
-                          title="SNPedia's editorial measure of interest; not a probability or risk score."
-                        >
-                          <dt className="text-[11px] font-medium text-slate-500">{selectedRow?.interest.label}</dt>
-                          <dd className="mt-1 text-sm font-semibold text-slate-800">
-                            {selectedRow?.interest.value ?? "Not rated"}
-                          </dd>
-                        </div>
-                        <div className="bg-white p-3.5">
-                          <dt className="text-[11px] font-medium text-slate-500">SNPedia repute</dt>
-                          <dd className="mt-1 break-words text-sm font-semibold capitalize text-slate-800">
-                            {matchRepute(selectedSNP) || "Not listed"}
-                          </dd>
-                        </div>
-                      </>
-                    )}
-                  </dl>
-                  <p className="mb-6 text-xs text-slate-500">
-                    Chromosome {selectedSNP.chromosome} <span aria-hidden="true">·</span> Position{" "}
-                    {selectedSNP.position} · {selectedSNP.assembly || "Genome build not declared"}
-                  </p>
-                  {variantLabel(selectedSNP) !== selectedSNP.rsid && (
-                    <details className="mb-6 text-xs text-slate-500">
-                      <summary className="cursor-pointer font-medium">Full variant identifier</summary>
-                      <p className="mt-2 break-all font-mono">{selectedSNP.rsid}</p>
-                    </details>
-                  )}
-                  {selectedSNP.genotypeData?.content ? (
-                    <section className="border-t border-slate-200 pt-5">
-                      <h4 className="mb-4 text-sm font-semibold text-slate-900">About your genotype</h4>
-                      <p className="mb-4 text-xs text-slate-500">SNPedia record: {selectedSNP.genotypeData.id}</p>
-                      <WikiContent content={selectedSNP.genotypeData.content} hideSummary />
-                    </section>
-                  ) : !selectedSNP.snpData.referenceSource ? (
-                    <p className="rounded-xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">
-                      This SNPedia entry provides general variant information. A genotype-specific interpretation was
-                      not confirmed for this call.
+                      </span>
                     </p>
-                  ) : null}
-                  <AnnotationDetails
-                    annotations={annotationDetails.data ?? []}
-                    loading={annotationDetails.isFetching}
-                    error={annotationDetails.error?.message}
-                  />
-                  {selectedSNP.snpData.content && (
-                    <details className="mt-6 border-t border-slate-200 pt-5" open={!selectedSNP.genotypeData}>
-                      <summary className="cursor-pointer text-sm font-semibold text-slate-900">
-                        General variant research
-                      </summary>
-                      <div className="mt-4">
-                        <WikiContent content={selectedSNP.snpData.content} hideSummary={!selectedSNP.genotypeData} />
-                      </div>
-                    </details>
+                    {selectedPresentation.gene && (
+                      <p>
+                        Gene <span className="font-semibold text-slate-900">{selectedPresentation.gene}</span>
+                      </p>
+                    )}
+                  </div>
+                  {showSummary && (
+                    <p className="mt-4 max-w-prose text-base font-medium leading-6 text-slate-900 [overflow-wrap:anywhere]">
+                      <span className="text-sm font-normal text-slate-600">SNPedia · </span>
+                      {genotypeSummary}
+                    </p>
                   )}
+                  <FindingSummary finding={selectedRow.finding} />
+                  {selectedSNP.annotationSummary?.count ? (
+                    <AnnotationDetails
+                      annotations={annotationDetails.data ?? []}
+                      loading={annotationDetails.isFetching}
+                      error={annotationDetails.error?.message}
+                    />
+                  ) : null}
+                  {selectedSNP.genotypeData?.content && (
+                    <Details label="SNPedia genotype notes">
+                      <p className="mb-3 text-sm text-slate-600">SNPedia record {selectedSNP.genotypeData.id}</p>
+                      {!showSummary && genotypeSummary && (
+                        <p className="mb-3 [overflow-wrap:anywhere]">{genotypeSummary}</p>
+                      )}
+                      <WikiContent content={selectedSNP.genotypeData.content} hideSummary />
+                    </Details>
+                  )}
+                  {selectedSNP.snpData.content && (
+                    <Details label="General variant research">
+                      {!selectedSNP.genotypeData && (
+                        <p className="mb-3 text-sm text-slate-600">
+                          This SNPedia page describes the variant in general. It may not apply to your genotype.
+                        </p>
+                      )}
+                      {!genotypeSummary && selectedPresentation.sourceSummary && (
+                        <p className="mb-3 [overflow-wrap:anywhere]">{selectedPresentation.sourceSummary}</p>
+                      )}
+                      <WikiContent content={selectedSNP.snpData.content} hideSummary={!genotypeSummary} />
+                    </Details>
+                  )}
+                  <Details label="Variant details">
+                    {selectedSNP.snpData.referenceSource && selectedPresentation.sourceSummary && (
+                      <p className="mb-3">{selectedPresentation.sourceSummary}</p>
+                    )}
+                    <dl className="grid gap-x-5 gap-y-3 text-sm [overflow-wrap:anywhere] sm:grid-cols-2">
+                      {variantLabel(selectedSNP) !== selectedSNP.rsid && (
+                        <div className="sm:col-span-2">
+                          <dt>Full variant ID</dt>
+                          <dd className="font-mono text-slate-900">{selectedSNP.rsid}</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt>Chromosome · position</dt>
+                        <dd className="font-medium text-slate-900">
+                          {selectedSNP.chromosome} · {selectedSNP.position}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Genome build</dt>
+                        <dd className="font-medium text-slate-900">{selectedSNP.assembly || "Not declared"}</dd>
+                      </div>
+                      {!selectedSNP.snpData.referenceSource && (
+                        <>
+                          <div>
+                            <dt>{selectedRow.interest.label}</dt>
+                            <dd className="font-medium text-slate-900">{selectedRow.interest.value ?? "Not rated"}</dd>
+                          </div>
+                          <div>
+                            <dt>SNPedia repute</dt>
+                            <dd className="font-medium capitalize text-slate-900">
+                              {matchRepute(selectedSNP) || "Not listed"}
+                            </dd>
+                          </div>
+                        </>
+                      )}
+                    </dl>
+                    {!selectedSNP.snpData.referenceSource && (
+                      <p className="mt-3">
+                        SNPedia rates editorial interest. The rating can’t tell you your health risk.
+                      </p>
+                    )}
+                  </Details>
                 </article>
               ) : (
                 <div className="flex h-full flex-col items-center justify-center px-6 text-center">
@@ -609,14 +623,9 @@ export function ResultsDisplay({ matches, genosets, workerApi, referenceRevision
                   >
                     <MousePointerClick />
                   </div>
-                  <h3 className="text-xl font-semibold tracking-tight text-slate-800">Select a finding</h3>
-                  <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-500">
-                    Choose a variant from the list to see what the source says and how well the evidence matches your
-                    call.
-                  </p>
-                  <p className="mt-6 max-w-xs text-xs leading-relaxed text-slate-500">
-                    Review priority is a reading guide. Clinical importance depends on the finding, evidence, and your
-                    health context.
+                  <h3 className="text-xl font-semibold tracking-tight text-slate-800">Choose a variant</h3>
+                  <p className="mt-2 max-w-xs text-sm leading-6 text-slate-600">
+                    See what matched and explore the sources.
                   </p>
                 </div>
               )}

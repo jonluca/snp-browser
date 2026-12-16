@@ -4,14 +4,12 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpDown,
-  BookOpen,
   ChevronDown,
   ChevronRight,
   Database,
   Dna,
   Download,
   ExternalLink,
-  Info,
   Search,
   SearchX,
   SlidersHorizontal,
@@ -29,6 +27,7 @@ import { extractSnpediaFields } from "../utils/snpediaFields";
 import { getVariantPresentation } from "../utils/variantPresentation";
 import { WikiContent } from "./WikiContent";
 import { AnnotationDetails } from "./AnnotationDetails";
+import { Details } from "./Details";
 import type { ReferencePackState } from "../types/annotations";
 import { ANNOTATION_SOURCE_NAMES, safeReferenceUrl } from "../utils/annotationPresentation";
 
@@ -207,6 +206,9 @@ export function SNPBrowser({
     : null;
   const selectedFields = selectedSNP ? getVariantPresentation(selectedSNP) : null;
   const selectedAnnotation = selectedSNP?.annotations?.[0];
+  const classification =
+    selectedAnnotation?.source === "clinvar" ? selectedAnnotation.title : selectedFields?.clinicalSignificance;
+  const summary = selectedFields?.preview;
   const selectedLocation =
     selectedAnnotation?.assembly && selectedAnnotation.chromosome && selectedAnnotation.position
       ? {
@@ -341,7 +343,7 @@ export function SNPBrowser({
           <span className="max-sm:sr-only">{isExporting ? "Exporting…" : "Export CSV"}</span>
         </button>
         <p className="col-span-full text-sm leading-6 text-slate-600 sm:col-span-1">
-          Explore public reference records without comparing your DNA.
+          Search public records without using your DNA.
         </p>
       </div>
 
@@ -391,12 +393,12 @@ export function SNPBrowser({
               aria-keyshortcuts="/"
               placeholder={
                 !referencePackId
-                  ? "Search by rsID, gene, or condition…"
+                  ? "Search by variant ID, gene, or condition"
                   : sourceSearchMode === "variant"
-                    ? "Enter a variant ID…"
+                    ? "Full variant ID, e.g. rs429358"
                     : sourceSearchMode === "gene"
-                      ? "Enter a gene symbol…"
-                      : "Search all source fields…"
+                      ? "Full gene symbol, e.g. APOE"
+                      : "Search every file in this source"
               }
               value={filters.searchTerm}
               onChange={(event) => updateFilter("searchTerm", event.target.value)}
@@ -440,38 +442,6 @@ export function SNPBrowser({
             )}
           </button>
         </div>
-        {selectedPack && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
-              Search within
-              <select
-                aria-label="Reference search mode"
-                value={sourceSearchMode}
-                onChange={(event) => {
-                  setSourceSearchMode(event.target.value as ReferenceSearchMode);
-                  setSelectedId(null);
-                  setDetailOpen(false);
-                  if (!isExporting) resetExport();
-                }}
-                className="field-control w-auto py-2 text-xs"
-              >
-                <option value="variant">Variant ID</option>
-                <option value="gene">Gene</option>
-                <option value="all-fields">All fields</option>
-              </select>
-            </label>
-            <p className="text-xs leading-5 text-slate-500">
-              {sourceSearchMode === "variant"
-                ? "Enter a complete rsID, such as rs429358."
-                : sourceSearchMode === "gene"
-                  ? "Enter a complete gene symbol, such as APOE."
-                  : "Searches every downloaded file in this dataset."}
-            </p>
-            <p className="w-full text-xs leading-5 text-slate-500">
-              {selectedPack.pack.coverage} · Release {selectedPack.pack.version}
-            </p>
-          </div>
-        )}
         {showFilters && (
           <div id="reference-filters" className="surface-panel grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="space-y-1.5 text-xs font-medium text-slate-600">
@@ -528,7 +498,43 @@ export function SNPBrowser({
             </label>
           </div>
         )}
-        <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-5 gap-y-2 text-xs">
+        <div className="flex min-h-7 flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+          {selectedPack && (
+            <>
+              <label className="flex items-center gap-2 font-medium text-slate-600">
+                Search by
+                <select
+                  aria-label="Reference search mode"
+                  value={sourceSearchMode}
+                  onChange={(event) => {
+                    setSourceSearchMode(event.target.value as ReferenceSearchMode);
+                    setSelectedId(null);
+                    setDetailOpen(false);
+                    if (!isExporting) resetExport();
+                  }}
+                  className="field-control w-auto py-1.5 text-[13px]"
+                >
+                  <option value="variant">Variant ID</option>
+                  <option value="gene">Gene</option>
+                  <option value="all-fields">All fields</option>
+                </select>
+              </label>
+              <Details
+                key={referencePackId}
+                label={
+                  selectedPack.pack.name === sourceName
+                    ? "Coverage & release"
+                    : `${selectedPack.pack.name} · Coverage & release`
+                }
+                className="open:w-full [overflow-wrap:anywhere] [&>summary]:py-1"
+              >
+                <p className="font-medium text-slate-800">{selectedPack.pack.recordCount.toLocaleString()} records</p>
+                <p>{selectedPack.pack.coverage}</p>
+                {selectedPack.pack.sourceRelease && <p>Source release · {selectedPack.pack.sourceRelease}</p>}
+                <p>Pack · {selectedPack.pack.version}</p>
+              </Details>
+            </>
+          )}
           {advancedFilters.length > 0 ? (
             <div className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Active filters">
               {advancedFilters.map(([key, value]) => (
@@ -584,7 +590,8 @@ export function SNPBrowser({
         </div>
         {sourceExportTooLarge && (
           <p id="reference-export-limit" className="text-xs leading-5 text-slate-600">
-            Filter these results to {MAX_REFERENCE_EXPORT_ROWS.toLocaleString()} records or fewer to export a CSV.
+            CSV export supports up to {MAX_REFERENCE_EXPORT_ROWS.toLocaleString()} records. Narrow your search to
+            export.
           </p>
         )}
       </div>
@@ -634,8 +641,8 @@ export function SNPBrowser({
                 <option value="relevance">
                   {referencePackId && activeFilters.length === 0 ? "Source order" : "Best match"}
                 </option>
-                <option value="rsid-asc">RSID: A–Z</option>
-                <option value="rsid-desc">RSID: Z–A</option>
+                <option value="rsid-asc">ID A–Z</option>
+                <option value="rsid-desc">ID Z–A</option>
               </select>
             </div>
           </div>
@@ -653,13 +660,9 @@ export function SNPBrowser({
             ) : results.length === 0 ? (
               <div className="empty-state h-full px-6">
                 <SearchX aria-hidden="true" className="mb-3 size-7 text-slate-400" />
-                <h2 className="font-semibold text-slate-800">
-                  {searchError ? "Search unavailable" : "No variants found"}
-                </h2>
+                <h2 className="font-semibold text-slate-800">{searchError ? "Search unavailable" : "No results"}</h2>
                 <p className="mt-2 max-w-xs text-sm leading-6 text-slate-500">
-                  {searchError
-                    ? "Retry the search to load reference records."
-                    : "Try a different rsID or remove a filter to broaden your search."}
+                  {searchError ? "Retry the search to load records." : "Try another search or remove a filter."}
                 </p>
                 {activeFilters.length > 0 && (
                   <button type="button" onClick={clearFilters} className="secondary-button mt-4">
@@ -691,7 +694,7 @@ export function SNPBrowser({
                         <span className="min-w-0 font-mono text-[15px] font-semibold tracking-tight text-slate-900 [overflow-wrap:anywhere] group-aria-pressed:text-brand-700">
                           {snp.rsid}
                         </span>
-                        {fields.geneSymbol && (
+                        {fields.geneSymbol && fields.geneSymbol !== snp.rsid && (
                           <span className="max-w-28 truncate rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700 group-aria-pressed:bg-brand-100 group-aria-pressed:text-brand-700">
                             {fields.geneSymbol}
                           </span>
@@ -701,33 +704,21 @@ export function SNPBrowser({
                           <ChevronRight aria-hidden="true" className="size-4 text-slate-400 lg:hidden" />
                         </span>
                       </div>
-                      <p className="line-clamp-2 text-[13px] leading-5 text-slate-600 [overflow-wrap:anywhere]">
+                      <p className="line-clamp-2 text-sm leading-5 text-slate-600 [overflow-wrap:anywhere]">
                         {fields.preview}
                       </p>
-                      <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
-                        {fields.clinicalSignificance && (
-                          <span className="tag max-w-full whitespace-normal text-left">
-                            Source classification · {fields.clinicalSignificance}
-                          </span>
-                        )}
-                        {!snp.referenceSource && fields.magnitude !== undefined && (
-                          <span className="text-[11px] font-medium text-slate-500">
-                            SNPedia interest {fields.magnitude}
-                          </span>
-                        )}
-                      </div>
                     </button>
                   );
                 }}
               />
             )}
           </div>
-          {results.length > 0 && (
+          {results.length > 0 && (hasNextPage || isFetchingNextPage) && (
             <div className="flex min-h-10 items-center justify-between gap-2 border-t border-slate-200 px-4 py-2 text-xs text-slate-500">
               <span>{results.length.toLocaleString()} loaded</span>
               {isFetchingNextPage ? (
                 <span role="status">Loading more…</span>
-              ) : hasNextPage ? (
+              ) : (
                 <button
                   type="button"
                   onClick={loadMore}
@@ -735,8 +726,6 @@ export function SNPBrowser({
                 >
                   Load more <ChevronDown aria-hidden="true" className="size-3.5" />
                 </button>
-              ) : (
-                <span>End of results</span>
               )}
             </div>
           )}
@@ -753,7 +742,7 @@ export function SNPBrowser({
           }}
         >
           {selectedSNP && selectedFields ? (
-            <article className="p-5 [overflow-wrap:anywhere] sm:p-7">
+            <article key={recordKey(selectedSNP)} className="p-5 [overflow-wrap:anywhere] sm:p-7">
               <button type="button" onClick={backToList} className="detail-back mb-5">
                 <ArrowLeft aria-hidden="true" className="size-4" /> Back to variants
               </button>
@@ -779,118 +768,121 @@ export function SNPBrowser({
                   </a>
                 )}
               </div>
-              {selectedFields.summary && (
-                <p className="mt-3 text-base leading-7 text-slate-700">{selectedFields.summary}</p>
+              <p className="mt-1 text-sm text-slate-600 lg:hidden">Public record · No DNA comparison</p>
+              {summary && summary !== selectedSNP.rsid && summary !== classification && (
+                <p className="mt-3 max-w-prose text-base leading-7 text-slate-800">{summary}</p>
               )}
-              <dl className="my-5 grid gap-x-6 gap-y-4 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="mb-1 text-xs text-slate-500">Gene</dt>
-                  <dd className="font-medium text-slate-900">{selectedFields.geneSymbol || "Not recorded"}</dd>
-                </div>
+              <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-3 text-sm empty:hidden">
+                {selectedFields.geneSymbol && selectedFields.geneSymbol !== selectedSNP.rsid && (
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <dt className="text-slate-600">Gene</dt>
+                    <dd className="font-medium text-slate-900">{selectedFields.geneSymbol}</dd>
+                  </div>
+                )}
                 {selectedSNP.chromosome && (
-                  <div>
-                    <dt className="mb-1 text-xs text-slate-500">
-                      {selectedSNP.position ? "Chromosome · position" : "Chromosome"}
-                    </dt>
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <dt className="text-slate-600">Chromosome</dt>
+                    <dd className="font-medium text-slate-900">{selectedSNP.chromosome}</dd>
+                  </div>
+                )}
+                {selectedSNP.position && (
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <dt className="text-slate-600">Position</dt>
                     <dd className="font-medium tabular-nums text-slate-900">
-                      {selectedSNP.chromosome}
-                      {selectedSNP.position ? ` · ${Number(selectedSNP.position).toLocaleString()}` : ""}
+                      {Number(selectedSNP.position).toLocaleString()}
                     </dd>
                   </div>
                 )}
-                {!selectedSNP.referenceSource && (
-                  <div className={selectedSNP.chromosome ? "sm:col-span-2" : undefined}>
-                    <dt className="mb-1 text-xs text-slate-500">Source clinical classification</dt>
-                    <dd className="font-medium text-slate-900">
-                      {selectedFields.clinicalSignificance || "Not classified"}
-                      <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
-                        {selectedFields.clinicalSignificance
-                          ? "This classification applies only to the allele and condition in the source."
-                          : "This entry alone cannot establish clinical relevance."}
-                      </p>
-                    </dd>
+                {selectedFields.disease && selectedFields.disease !== summary && (
+                  <div className="w-full">
+                    <dt className="text-slate-600">Associated condition</dt>
+                    <dd className="leading-6 text-slate-900">{selectedFields.disease}</dd>
                   </div>
                 )}
-                {selectedFields.disease && (
-                  <div className="sm:col-span-2">
-                    <dt className="mb-1 text-xs text-slate-500">Associated condition</dt>
-                    <dd className="leading-6 text-slate-800">{selectedFields.disease}</dd>
-                  </div>
-                )}
-                {!selectedSNP.referenceSource && selectedFields.magnitude !== undefined && (
-                  <div>
-                    <dt className="mb-1 text-xs text-slate-500">SNPedia interest · magnitude</dt>
-                    <dd className="font-medium text-slate-800">
-                      {selectedFields.magnitude}
-                      <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
-                        Higher values reflect greater editorial interest. Magnitude measures neither disease risk nor
-                        evidence quality.
-                      </p>
-                    </dd>
-                  </div>
-                )}
-                {!selectedSNP.referenceSource && selectedFields.repute && (
-                  <div>
-                    <dt className="mb-1 text-xs text-slate-500">SNPedia association · repute</dt>
-                    <dd className="break-words font-medium text-slate-800">
-                      {selectedFields.repute}
-                      <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
-                        “Good” or “bad” reflects the source’s opinion of a reported effect. It can vary by genotype and
-                        trait and has no diagnostic value on its own.
+                {classification && (
+                  <div className="w-full rounded-lg bg-slate-50 p-3">
+                    <dt className="text-slate-600">Source classification</dt>
+                    <dd className="mt-1 font-medium text-slate-900">
+                      {classification}
+                      <p className="mt-1 font-normal leading-5 text-slate-600">
+                        Check the exact allele and condition in the source.
                       </p>
                     </dd>
                   </div>
                 )}
               </dl>
-              <details
-                className="group mb-6 rounded-xl bg-brand-50 px-4 py-3.5 text-[13px] leading-5"
-                aria-label="How to use this record"
-              >
-                <summary className="flex cursor-pointer list-none items-center gap-2.5 text-slate-700 [&::-webkit-details-marker]:hidden">
-                  <Info aria-hidden="true" className="size-4 shrink-0 text-brand-600" />
-                  <span>
-                    <strong className="font-semibold text-slate-900">Reference only.</strong> Your genotype hasn’t been
-                    compared here.
-                  </span>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="ml-auto size-4 shrink-0 text-brand-700 transition-transform group-open:rotate-180"
+              <div className="mt-5 divide-y divide-slate-200 border-y border-slate-200">
+                {!selectedSNP.referenceSource && (
+                  <Details label="SNPedia notes and source fields">
+                    {selectedFields.summary && selectedFields.summary !== summary && (
+                      <p className="mb-3 max-w-prose">{selectedFields.summary}</p>
+                    )}
+                    <WikiContent content={selectedSNP.content} hideSummary={Boolean(selectedFields.summary)} />
+                    {selectedSNP.scraped_at && !Number.isNaN(Date.parse(selectedSNP.scraped_at)) && (
+                      <p className="mt-3 text-xs text-slate-500">
+                        Retrieved{" "}
+                        {new Date(selectedSNP.scraped_at).toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
+                      </p>
+                    )}
+                  </Details>
+                )}
+                {(annotations.length > 0 || referenceDetails.isSuccess) && (
+                  <AnnotationDetails annotations={annotations} />
+                )}
+                {(referenceDetails.isFetching || referenceDetails.error) && (
+                  <AnnotationDetails
+                    annotations={[]}
+                    loading={referenceDetails.isFetching}
+                    error={referenceDetails.error?.message}
                   />
-                </summary>
-                <p className="mt-2 text-slate-600 sm:pl-6.5">
-                  Relevance depends on the exact allele or genotype, the condition and the supporting evidence. Check
-                  the source’s review status and evaluation date. For SNPedia, read the specific genotype page alongside
-                  the general variant notes.
-                </p>
-              </details>
-              {!selectedSNP.referenceSource && (
-                <div>
-                  <h3 className="mb-3 flex items-center gap-2 text-base font-semibold tracking-tight text-slate-950">
-                    <BookOpen aria-hidden="true" className="size-[18px] text-slate-500" /> Reference notes
-                  </h3>
-                  <WikiContent content={selectedSNP.content} hideSummary={Boolean(selectedFields.summary)} />
-                </div>
-              )}
-              <AnnotationDetails
-                annotations={annotations}
-                loading={referenceDetails.isFetching}
-                error={referenceDetails.error?.message}
-              />
-              <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500">
-                {sourceName}
-                {selectedSNP.scraped_at && !Number.isNaN(Date.parse(selectedSNP.scraped_at))
-                  ? ` · Retrieved ${new Date(selectedSNP.scraped_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`
-                  : ""}
-              </p>
+                )}
+                <Details label="How to read this record">
+                  <div className="max-w-prose space-y-3">
+                    <p>
+                      Check the exact allele or genotype, the condition, and the source’s review status and evaluation
+                      date.
+                      {!selectedSNP.referenceSource &&
+                        " Compare these notes with the specific genotype page on SNPedia."}
+                    </p>
+                    {!selectedSNP.referenceSource && !selectedFields.clinicalSignificance && (
+                      <p>
+                        SNPedia lists no clinical classification here. This record alone cannot establish clinical
+                        relevance.
+                      </p>
+                    )}
+                    {!selectedSNP.referenceSource && selectedFields.magnitude !== undefined && (
+                      <p>
+                        <strong className="font-medium text-slate-900">
+                          SNPedia magnitude · {selectedFields.magnitude}
+                        </strong>
+                        <br />
+                        Higher scores mean more editorial interest. They don’t measure disease risk or evidence quality.
+                      </p>
+                    )}
+                    {!selectedSNP.referenceSource && selectedFields.repute && (
+                      <p>
+                        <strong className="font-medium text-slate-900">SNPedia repute · {selectedFields.repute}</strong>
+                        <br />
+                        This reflects the editor’s opinion of an effect. It can vary by genotype and trait and cannot
+                        establish a diagnosis.
+                      </p>
+                    )}
+                  </div>
+                </Details>
+              </div>
             </article>
           ) : (
             <div className="empty-state h-full px-8">
               <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
                 <Dna aria-hidden="true" className="size-7" />
               </div>
-              <h2 className="font-semibold text-slate-800">A closer look at each variant</h2>
+              <h2 className="font-semibold text-slate-800">Record details</h2>
               <p className="mt-2 max-w-xs text-center text-sm leading-6 text-slate-500">
-                Choose a record to read its summary, gene information, and source notes.
+                Select a result to see the evidence.
               </p>
             </div>
           )}

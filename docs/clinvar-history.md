@@ -1,6 +1,6 @@
 # ClinVar history
 
-Reopen a DNA file, go to **Explore DNA → ClinVar history**, then select a release pair to see classification and review changes that overlap your calls. The dates apply to the public releases. The app does not remember when you last opened a file or store your previous findings.
+Reopen a DNA file, go to **Explore → ClinVar history**, then select a release pair to see classification and review changes that overlap your calls. The dates apply to the public releases. The app does not remember when you last opened a file or store your previous findings.
 
 The default view shows only matches to the archived alternate allele. A matching rsID on its own cannot establish a match. The allele check requires a known build, chromosome, exact position, supported strand, concordant calls and a compatible reference base when supplied. A coordinate-only VCF call also needs an explicit matching reference base. Unresolved calls and other alleles have separate views. All matching uses the same static public download, regardless of the variants in the file. The local browser cache can retain the public comparison for offline use.
 

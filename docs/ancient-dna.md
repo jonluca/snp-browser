@@ -1,6 +1,6 @@
 # Ancient DNA
 
-After importing a DNA file or opening the synthetic sample, choose **Explore DNA → Ancient DNA**. Both views compare calls locally. They use different kinds of evidence.
+After importing a DNA file or opening the synthetic sample, choose **Explore → Ancient DNA**. Both views compare calls locally. They use different kinds of evidence.
 
 - **Archaic markers** compares individual DNA letters with ten published markers in four regions associated with ancient gene flow. The marker CSV includes the source, comparison, file genotype, coordinates on both builds and verification notes.
 - **Ancient genomes** compares pairs of letters with a selected ancient individual at a fixed panel of sites from the Allen Ancient DNA Resource. See [sample selection, provenance and regeneration](aadr.md).

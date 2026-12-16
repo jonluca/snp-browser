@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useId, type DragEvent, type ChangeEvent } from "react";
+import { useState, useCallback, useRef, type DragEvent, type ChangeEvent } from "react";
 import { twMerge } from "tailwind-merge";
 import { Dna, FileArchive, FileCode2, FileText, FlaskConical, FolderOpen } from "lucide-react";
 import { getSupportedExtensions } from "../parsers";
@@ -17,9 +17,9 @@ const FORMATS = [
     name: "DNA test exports (TXT, CSV)",
     detail: "23andMe, AncestryDNA, MyHeritage, FamilyTreeDNA, Color and Vitagene",
   },
-  { icon: FileCode2, name: "Sequencing data", detail: "VCF and gVCF, including .gz files" },
-  { icon: FileText, name: "Genetic reports", detail: "Promethease HTML or a PDF report" },
-  { icon: FileArchive, name: "ZIP archives", detail: "Open a supported file without unzipping it" },
+  { icon: FileCode2, name: "Sequencing data", detail: "VCF or gVCF, including .gz" },
+  { icon: FileText, name: "Genetic reports", detail: "Promethease HTML or PDF reports" },
+  { icon: FileArchive, name: "ZIP archives", detail: "No need to unzip the file" },
 ];
 
 export function FileUpload({ onFileSelect, onTrySample, disabled = false }: FileUploadProps) {
@@ -27,7 +27,6 @@ export function FileUpload({ onFileSelect, onTrySample, disabled = false }: File
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const dragDepthRef = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const inputId = useId();
 
   const selectFiles = useCallback(
     (files: File[]) => {
@@ -108,7 +107,6 @@ export function FileUpload({ onFileSelect, onTrySample, disabled = false }: File
         <input
           ref={inputRef}
           type="file"
-          id={inputId}
           accept={SUPPORTED_EXTENSIONS}
           onChange={handleFileInput}
           disabled={disabled}
@@ -121,21 +119,16 @@ export function FileUpload({ onFileSelect, onTrySample, disabled = false }: File
             "Drop to start your analysis"
           ) : (
             <>
-              <span className="hidden sm:inline">Drag and drop your DNA file</span>
+              <span className="hidden sm:inline">Drop your DNA file here</span>
               <span className="sm:hidden">Open a DNA file</span>
             </>
           )}
         </h2>
-        <p id={`${inputId}-description`} className="mt-2 text-sm text-slate-500 sm:text-[15px]">
-          <span className="hidden sm:inline">or choose a file from your device</span>
-          <span className="sm:hidden">Select an export or report to get started</span>
-        </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={disabled}
-            aria-describedby={`${inputId}-description`}
             className="primary-button inline-flex min-h-11 items-center justify-center gap-2 px-3 after:absolute after:inset-0 after:rounded-xl sm:px-5"
           >
             <FolderOpen aria-hidden="true" className="size-[18px]" />

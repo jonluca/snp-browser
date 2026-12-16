@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import gtexData from "../data/expression/gtex.json";
 import catalogue from "../data/expression/eqtl.json";
 import type { UserGenotype } from "../types/snp";
 import { usePanelCalls } from "../hooks/usePanelCalls";
 import { decodeGTEx, expressionCall, expressionPanel } from "../utils/expression";
 import { buildCsv, downloadCsvFile } from "../utils/csvExport";
+import { Details } from "./Details";
 
 const gtex = decodeGTEx(gtexData);
 const sources = [gtex, catalogue];
@@ -60,6 +62,7 @@ export function ExpressionExplorer({ calls }: { calls: UserGenotype[] }) {
   const start = Math.min(page * PAGE_SIZE, Math.max(0, Math.floor((rows.length - 1) / PAGE_SIZE) * PAGE_SIZE));
   const shown = rows.slice(start, start + PAGE_SIZE);
 
+  const filterCount = [marker, source, callFilter !== "all"].filter(Boolean).length;
   const exportRows = () =>
     downloadCsvFile(
       "expression-associations.csv",
@@ -89,121 +92,129 @@ export function ExpressionExplorer({ calls }: { calls: UserGenotype[] }) {
     );
   return (
     <section aria-label="Gene expression" className="min-w-0">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="section-label">Gene expression</p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
-            Which tissues show a difference?
-          </h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-slate-950">Gene expression</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            An expression QTL links a genetic variant to the amount of RNA made from a gene in a specific tissue. These
-            studies compare groups. Your DNA file cannot measure your own RNA levels.
+            Your DNA file can reveal markers linked to gene activity, but it can’t measure your RNA levels.
           </p>
         </div>
-        <div className="rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-brand-800">
-          <p className="text-xl font-semibold tabular-nums">
-            {verified} of {panel.markers.size}
-          </p>
-          <p className="text-xs">panel markers verified in this file</p>
-        </div>
+        <button type="button" className="secondary-button" disabled={!rows.length} onClick={exportRows}>
+          Export CSV
+        </button>
       </div>
-      <div className="my-4 grid gap-3 text-xs font-medium text-slate-600 sm:grid-cols-2 lg:grid-cols-4">
-        <label>
-          Find a gene, variant or study
-          <input
-            type="search"
-            className="field-control mt-1"
-            placeholder="e.g. SORT1 or rs12740374"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
-          />
-        </label>
-        <label>
-          Marker in this file
-          <select
-            className="field-control mt-1"
-            value={marker}
-            onChange={(e) => {
-              setMarker(e.target.value);
-              setPage(0);
-            }}
-          >
-            <option value="">All panel markers</option>
-            {[...panel.markers].map(([key, entry]) => {
-              const call = coverage.get(key)!;
-              return call.status === "missing" ? null : (
-                <option key={key} value={key}>
-                  {entry.rsid} · {call.status === "verified" ? call.genotype : "Unresolved"}
-                </option>
-              );
-            })}
-          </select>
-        </label>
-        <label>
-          Source
-          <select
-            className="field-control mt-1"
-            value={source}
-            onChange={(e) => {
-              setSource(e.target.value);
-              setTissue("");
-              setPage(0);
-            }}
-          >
-            <option value="">All sources</option>
-            {sources.map((s) => (
-              <option key={s.release}>{s.release}</option>
+      <p className="my-4 text-sm font-medium text-slate-700">
+        <strong className="text-lg tabular-nums text-brand-700">
+          {verified} of {panel.markers.size}
+        </strong>{" "}
+        markers verified in your file
+      </p>
+      <div className="grid gap-3 text-sm font-medium text-slate-600 sm:grid-cols-2">
+        <input
+          type="search"
+          className="field-control"
+          aria-label="Find a gene, variant or study"
+          placeholder="Search by gene, variant or study"
+          autoComplete="off"
+          spellCheck={false}
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(0);
+          }}
+        />
+        <select
+          className="field-control"
+          aria-label="Tissue or cell type"
+          value={tissue}
+          onChange={(e) => {
+            setTissue(e.target.value);
+            setPage(0);
+          }}
+        >
+          <option value="">All tissues and cell types</option>
+          {panel.tissues
+            .filter(
+              (t) => !source || panel.rows.some((item) => item.source.release === source && item.row.tissue === t),
+            )
+            .map((t) => (
+              <option key={t}>{t}</option>
             ))}
-          </select>
-        </label>
-        <label>
-          Tissue or cell type
-          <select
-            className="field-control mt-1"
-            value={tissue}
-            onChange={(e) => {
-              setTissue(e.target.value);
+        </select>
+      </div>
+      <Details label={filterCount ? `More filters (${filterCount} active)` : "More filters"} className="mt-1">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="min-w-0">
+            Marker in this file
+            <select
+              className="field-control mt-1"
+              value={marker}
+              onChange={(e) => {
+                setMarker(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="">All panel markers</option>
+              {[...panel.markers].map(([key, entry]) => {
+                const call = coverage.get(key)!;
+                return call.status === "missing" ? null : (
+                  <option key={key} value={key}>
+                    {entry.rsid} · {call.status === "verified" ? call.genotype : "Unresolved"}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+          <label className="min-w-0">
+            Source
+            <select
+              className="field-control mt-1"
+              value={source}
+              onChange={(e) => {
+                setSource(e.target.value);
+                setTissue("");
+                setPage(0);
+              }}
+            >
+              <option value="">All sources</option>
+              {sources.map((s) => (
+                <option key={s.release}>{s.release}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="filter-chip"
+            aria-pressed={callFilter === "verified"}
+            onClick={() => {
+              setCallFilter(callFilter === "verified" ? "all" : "verified");
               setPage(0);
             }}
           >
-            <option value="">All tissues</option>
-            {panel.tissues
-              .filter(
-                (t) => !source || panel.rows.some((item) => item.source.release === source && item.row.tissue === t),
-              )
-              .map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-          </select>
-        </label>
-      </div>
-      <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
-        <button
-          type="button"
-          className="filter-chip"
-          aria-pressed={callFilter === "verified"}
-          onClick={() => {
-            setCallFilter(callFilter === "verified" ? "all" : "verified");
-            setPage(0);
-          }}
-        >
-          Verified calls only
-        </button>
-        <button
-          type="button"
-          className="filter-chip"
-          aria-pressed={callFilter === "alt"}
-          onClick={() => {
-            setCallFilter(callFilter === "alt" ? "all" : "alt");
-            setPage(0);
-          }}
-        >
-          ALT present only
-        </button>
-        {(marker || tissue || source || search || callFilter !== "all") && (
+            Verified markers only
+          </button>
+          <button
+            type="button"
+            className="filter-chip"
+            aria-pressed={callFilter === "alt"}
+            onClick={() => {
+              setCallFilter(callFilter === "alt" ? "all" : "alt");
+              setPage(0);
+            }}
+          >
+            Alternate allele present
+          </button>
+        </div>
+      </Details>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+        <p role="status">
+          {rows.length
+            ? `${start + 1}–${start + shown.length} of ${rows.length.toLocaleString()} ${rows.length === 1 ? "association" : "associations"}`
+            : "No associations"}
+        </p>
+        {(filterCount > 0 || tissue || search) && (
           <button
             type="button"
             className="cursor-pointer font-medium text-brand-700 underline underline-offset-2"
@@ -219,80 +230,70 @@ export function ExpressionExplorer({ calls }: { calls: UserGenotype[] }) {
             Clear filters
           </button>
         )}
-        <p role="status">
-          {rows.length
-            ? `${start + 1}–${start + shown.length} of ${rows.length.toLocaleString()} associations`
-            : "No associations"}
-        </p>
-        <button type="button" className="secondary-button ml-auto" disabled={!rows.length} onClick={exportRows}>
-          Export CSV ↓
-        </button>
       </div>
-      <p className="mb-3 text-xs leading-5 text-slate-600">
-        Verified calls appear first, including reference-only calls. Each effect compares the alternate allele with the
-        reference allele in that study. A positive value indicates higher expression. A negative value indicates lower
-        expression. Effect sizes use study-specific units and cannot be compared across sources.
-      </p>
       <div className="surface-panel divide-y divide-slate-100">
-        {!rows.length && (
-          <p className="p-6 text-sm text-slate-600">
-            No results for this selection. Try a different tissue or clear the filters to see the full public panel.
-          </p>
-        )}
+        {!rows.length && <p className="p-6 text-sm text-slate-600">Try another tissue or clear the filters.</p>}
         {shown.map(({ source, row, key, call }) => (
-          <details key={[key, row.dataset, row.geneId, row.tissue].join(":")} className="group px-4 py-3">
-            <summary className="cursor-pointer list-none">
-              <span className="grid grid-cols-2 items-center gap-3 wrap-anywhere sm:grid-cols-[1fr_1.3fr_1fr_auto]">
-                <span className="min-w-0">
-                  <span className="block break-words text-sm font-semibold text-slate-900">{row.gene}</span>
-                  <span className="text-xs text-slate-600">{row.tissue}</span>
+          <details key={[key, row.dataset, row.geneId, row.tissue].join(":")} className="group">
+            <summary className="flex cursor-pointer items-center gap-3 px-4 py-4 text-sm hover:bg-slate-50 sm:px-6 [&::-webkit-details-marker]:hidden">
+              <span className="grid min-w-0 flex-1 grid-cols-2 items-center gap-3 wrap-anywhere text-slate-600 sm:grid-cols-[1.2fr_1fr_1fr]">
+                <span>
+                  <span className="block font-semibold text-slate-900">{row.gene}</span>
+                  {row.tissue}
                 </span>
-                <span className="text-xs text-slate-600">
-                  <span className="block font-medium text-slate-800">
-                    {row.rsid} · {row.ref} → {row.alt}
-                  </span>
+                <span>
+                  <span className="block font-mono text-slate-800">{row.rsid}</span>
                   {call.status === "verified" ? (
-                    <span className="font-medium text-brand-700">
-                      File {call.genotype} · {call.genotype.includes(row.alt) ? "ALT present" : "REF only"}
-                    </span>
+                    <span className="font-medium text-brand-700">In file · {call.genotype}</span>
                   ) : call.status === "missing" ? (
-                    "No call in file"
+                    "Missing from file"
                   ) : (
                     "Unresolved"
                   )}
                 </span>
-                <span className="text-xs text-slate-600">
-                  <span className="block font-semibold text-slate-800">
-                    {row.alt} · {row.beta > 0 ? "↑ Higher" : row.beta < 0 ? "↓ Lower" : "No difference"}
-                  </span>
-                  {row.study} · {source === gtex ? "NES" : "β"} {row.beta.toPrecision(3)}
-                </span>
-                <span className="text-right text-xs font-medium text-brand-700">
-                  Evidence{" "}
-                  <span className="inline-block group-open:rotate-180" aria-hidden="true">
-                    ⌄
-                  </span>
+                <span className="col-span-2 sm:col-span-1">
+                  <span className="font-medium text-slate-800 sm:block">
+                    {row.beta > 0 ? "Higher activity" : row.beta < 0 ? "Lower activity" : "No difference"} with{" "}
+                    {row.alt}
+                  </span>{" "}
+                  in {row.study}
                 </span>
               </span>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-4 shrink-0 text-slate-500 transition-transform group-open:rotate-90"
+              />
             </summary>
-            <div className="mt-3 space-y-1 rounded-lg bg-slate-50 px-3 py-3 text-xs leading-5 text-slate-600">
+            <div className="space-y-2 bg-slate-50 px-4 py-4 text-sm leading-6 wrap-anywhere text-slate-600 sm:px-6">
               <p>
-                {source === gtex ? "NES is the normalized effect size." : "β is the study’s estimated effect."} The
-                estimate compares {row.alt} with {row.ref} in {row.tissue}.
+                {call.status === "verified" ? (
+                  <>
+                    Your file contains{" "}
+                    {call.genotype.includes(row.alt)
+                      ? `the alternate allele (${row.alt})`
+                      : `only the reference allele (${row.ref})`}{" "}
+                    at this marker.
+                  </>
+                ) : (
+                  call.reason
+                )}
               </p>
               <p>
-                {source.release} · {row.dataset} · {row.geneId} · Nominal P = {row.p.toExponential(3)}
+                In {row.tissue}, the study compared {row.alt} (ALT) with {row.ref} (REF).{" "}
+                {source === gtex ? "Normalized effect size (NES)" : "Estimated effect (β)"} = {row.beta.toPrecision(3)}{" "}
+                · Nominal P = {row.p.toExponential(3)}
+              </p>
+              <p>
+                <a className={linkStyle} target="_blank" rel="noopener noreferrer" href={source.url}>
+                  {source.release} ↗
+                </a>{" "}
+                · {row.dataset} · {row.geneId}
               </p>
               <p>
                 GRCh38 {row.chromosome}:{row.position}
                 {panel.markers.get(key)?.position37 &&
                   ` · GRCh37 ${row.chromosome}:${panel.markers.get(key)?.position37}`}{" "}
                 · Forward strand
-              </p>
-              {call.status !== "verified" && <p>{call.reason}</p>}
-              <p>
-                Study estimates describe associations and may reflect another linked variant. Only selected markers and
-                tissues are included.
               </p>
             </div>
           </details>
@@ -318,7 +319,19 @@ export function ExpressionExplorer({ calls }: { calls: UserGenotype[] }) {
           </button>
         </nav>
       )}
-      <div className="mt-5 space-y-2 text-xs leading-5 text-slate-600">
+      <Details label="Methods and sources" className="mt-3 max-w-3xl [&_p+p]:mt-3">
+        <p>
+          Gene expression describes how much RNA a gene makes in a tissue. When researchers link a DNA marker to a
+          difference in expression, they call the marker an expression QTL (eQTL).
+        </p>
+        <p>
+          Verified markers appear first, including those with only the reference allele (REF). Each study compares the
+          alternate allele (ALT) with the reference allele. Positive estimates mean higher expression and negative
+          estimates mean lower expression. Units differ across studies, so effect sizes aren’t directly comparable.
+        </p>
+        <p>
+          Another nearby variant could explain an association. These sources cover selected markers and tissues only.
+        </p>
         {sources.map((s) => (
           <p key={s.release}>
             <a className={linkStyle} target="_blank" rel="noopener noreferrer" href={s.url}>
@@ -350,7 +363,7 @@ export function ExpressionExplorer({ calls }: { calls: UserGenotype[] }) {
             CC BY 4.0
           </a>
         </p>
-      </div>
+      </Details>
     </section>
   );
 }

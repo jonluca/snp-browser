@@ -4,42 +4,50 @@ export const TRAIT_RULES_VERSION = "2026-12-16.1";
 export const TRAIT_RULES_REVIEWED_AT = "2026-12-16";
 
 const prediction = (
+  summary: string,
   label: string,
   description: string,
   markerEffect: TraitPrediction["markerEffect"],
-): TraitPrediction => ({ label, description, markerEffect });
+): TraitPrediction => ({ summary, label, description, markerEffect });
 
 const lactasePresent = prediction(
+  "May digest lactose as an adult",
   "A tendency to retain lactase into adulthood",
   "This marker is associated with continued production of the enzyme that digests lactose.",
   "present",
 );
 const wetEarwax = prediction(
+  "Wet is more likely",
   "Wet earwax is more likely",
   "This genotype is associated with the wet earwax type.",
   "absent",
 );
 const frecklesPresent = prediction(
+  "May freckle more easily",
   "A marker associated with freckling",
   "The T allele at this site was associated with a greater tendency to develop freckles in the study populations.",
   "present",
 );
 const flushingPresent = prediction(
+  "More likely to flush",
   "A tendency toward alcohol flushing",
   "This allele reduces acetaldehyde breakdown and is associated with flushing after alcohol exposure.",
   "present",
 );
 const floralSensitive = prediction(
+  "May be more sensitive",
   "Greater sensitivity to a floral scent",
   "People with at least one G could detect lower concentrations of β-ionone, a compound that can give food and drinks a floral aroma.",
   "present",
 );
 const asparagusSensitive = prediction(
+  "More likely to notice it",
   "More likely to notice the odor",
   "People with an A at this marker were more likely to smell the distinctive odor in urine after eating asparagus.",
   "present",
 );
 const thickerHair = prediction(
+  "May have thicker strands",
   "A marker linked to thicker strands",
   "In studies of Asian populations, the G allele was associated with a larger cross section of individual scalp hairs.",
   "present",
@@ -69,6 +77,7 @@ export const TRAIT_RULES: readonly TraitRule[] = [
       AA: lactasePresent,
       AG: lactasePresent,
       GG: prediction(
+        "Linked variant absent",
         "This lactase-persistence marker is absent",
         "No A allele was called at this site. That does not establish lactose intolerance.",
         "absent",
@@ -113,6 +122,7 @@ export const TRAIT_RULES: readonly TraitRule[] = [
       CC: wetEarwax,
       CT: wetEarwax,
       TT: prediction(
+        "Dry is more likely",
         "Dry earwax is more likely",
         "Two T alleles at this site are associated with the dry earwax type.",
         "present",
@@ -149,16 +159,19 @@ export const TRAIT_RULES: readonly TraitRule[] = [
     alleles: ["A", "G"],
     outcomes: {
       AA: prediction(
+        "Brown more likely than blue",
         "A marker favoring brown over blue eyes",
         "This genotype is associated with greater iris pigmentation in the studied populations.",
         "absent",
       ),
       AG: prediction(
+        "Mixed signal",
         "A mixed eye-pigmentation signal",
         "One G allele is present, but this single marker cannot resolve brown, hazel, green, or blue eye color.",
         "mixed",
       ),
       GG: prediction(
+        "Blue more likely than brown",
         "A marker favoring blue over brown eyes",
         "Two G alleles are associated with reduced iris pigmentation in the studied populations.",
         "present",
@@ -196,16 +209,19 @@ export const TRAIT_RULES: readonly TraitRule[] = [
     alleles: ["C", "G"],
     outcomes: {
       CC: prediction(
+        "May taste less bitter",
         "A marker linked to weaker PTC bitterness",
         "The alanine-associated form at this site contributes to lower sensitivity to PTC-like bitter compounds.",
         "absent",
       ),
       CG: prediction(
+        "Mixed signal",
         "A mixed PTC-bitterness marker",
         "Both forms of this receptor marker are present; the full receptor haplotypes and taste sensitivity are not determined here.",
         "mixed",
       ),
       GG: prediction(
+        "May taste more bitter",
         "A marker linked to stronger PTC bitterness",
         "The proline-associated form at this site contributes to higher sensitivity to PTC-like bitter compounds.",
         "present",
@@ -249,6 +265,7 @@ export const TRAIT_RULES: readonly TraitRule[] = [
     alleles: ["C", "T"],
     outcomes: {
       CC: prediction(
+        "Linked variant absent",
         "This freckling marker is absent",
         "No T allele was called at this site. Freckles can still occur through other genetic and environmental influences.",
         "absent",
@@ -289,6 +306,7 @@ export const TRAIT_RULES: readonly TraitRule[] = [
       AA: flushingPresent,
       AG: flushingPresent,
       GG: prediction(
+        "Linked variant absent",
         "This reduced-activity ALDH2 marker is absent",
         "No A allele was called at this site. This does not establish alcohol tolerance or rule out flushing.",
         "absent",
@@ -331,6 +349,7 @@ export const TRAIT_RULES: readonly TraitRule[] = [
     alleles: ["A", "G"],
     outcomes: {
       AA: prediction(
+        "May be less sensitive",
         "Lower sensitivity to a floral scent",
         "People with two A alleles typically needed more β-ionone to detect its scent in smell tests.",
         "absent",
@@ -375,6 +394,7 @@ export const TRAIT_RULES: readonly TraitRule[] = [
       AA: asparagusSensitive,
       AG: asparagusSensitive,
       GG: prediction(
+        "Less likely to notice it",
         "Less likely to notice the odor",
         "Fewer people with two G alleles reported smelling the distinctive odor in urine after eating asparagus. Many still could.",
         "absent",
@@ -417,16 +437,19 @@ export const TRAIT_RULES: readonly TraitRule[] = [
     alleles: ["A", "C"],
     outcomes: {
       AA: prediction(
+        "Slightly less likely to taste soapy",
         "A small shift away from a soapy taste",
         "In a survey, people with two A alleles were less likely to describe fresh cilantro leaves as soapy.",
         "present",
       ),
       AC: prediction(
+        "Slightly less likely to taste soapy",
         "One copy of the cilantro marker",
         "Each A allele was associated with slightly lower odds of reporting a soapy taste in fresh cilantro.",
         "present",
       ),
       CC: prediction(
+        "Slightly more likely to taste soapy",
         "A small shift toward a soapy taste",
         "People with two C alleles were slightly more likely to describe fresh cilantro leaves as soapy than people with an A.",
         "absent",
@@ -464,6 +487,7 @@ export const TRAIT_RULES: readonly TraitRule[] = [
     alleles: ["A", "G"],
     outcomes: {
       AA: prediction(
+        "Linked variant absent",
         "This strand thickness marker is absent",
         "Neither copy carries the G associated with thicker strands. Other variants can also contribute to thick hair.",
         "absent",
@@ -506,16 +530,19 @@ export const TRAIT_RULES: readonly TraitRule[] = [
     alleles: ["A", "T"],
     outcomes: {
       AA: prediction(
+        "Linked variant absent",
         "This straight hair marker is absent",
         "You have no T at this position. Plenty of people with two A alleles also have straight hair.",
         "absent",
       ),
       AT: prediction(
+        "Leans toward straighter hair",
         "One marker for straighter hair",
         "Straight hair was more common in people with one T allele than in those with two A alleles.",
         "present",
       ),
       TT: prediction(
+        "Leans toward straighter hair",
         "Two copies linked to straighter hair",
         "People with two T alleles had the highest proportion of straight hair among the three groups studied.",
         "present",

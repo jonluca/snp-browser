@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { usePanelCalls } from "../hooks/usePanelCalls";
 import type { UserGenotype } from "../types/snp";
 import {
@@ -9,6 +10,7 @@ import {
   topicSource,
   type ResearchTopic,
 } from "../utils/researchTopics";
+import { Details } from "./Details";
 
 const PAGE_SIZE = 10;
 type Marker = ResearchTopic["markers"][number];
@@ -29,32 +31,27 @@ function publicLink(href: string, label: string) {
 function MarkerEvidence({ marker, call }: { marker: Marker; call?: UserGenotype | null }) {
   return (
     <details className="group">
-      <summary className="flex cursor-pointer items-center gap-3 px-4 py-4 hover:bg-slate-50 sm:px-6 [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer items-center gap-3 px-4 py-4 text-sm hover:bg-slate-50 sm:px-6 [&::-webkit-details-marker]:hidden">
         <span className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1 sm:grid-cols-[8rem_minmax(0,1fr)_6rem]">
-          <span className="font-mono text-sm font-semibold text-slate-900">{marker.rsid}</span>
-          <span className="break-words text-xs text-slate-600">{marker.genes || "Gene unavailable"}</span>
-          <span className="text-xs text-slate-500">
+          <span className="font-mono font-semibold wrap-anywhere text-slate-900">{marker.rsid}</span>
+          <span className="wrap-anywhere text-slate-600">{marker.genes || "Gene unavailable"}</span>
+          <span className="text-slate-600">
             {marker.papers} {marker.papers === 1 ? "paper" : "papers"}
           </span>
         </span>
-        <span className={call === undefined ? "tag" : "tag border-brand-100 bg-brand-50 text-brand-700"}>
-          {call === undefined ? "ID absent" : "ID in file"}
+        <span className={call === undefined ? "text-slate-500" : "font-medium text-brand-700"}>
+          {call === undefined ? "Missing" : call === null ? "Conflicting entries" : "In file"}
         </span>
-        <svg
+        <ChevronRight
           aria-hidden="true"
-          viewBox="0 0 20 20"
-          className="size-4 shrink-0 stroke-slate-500 group-open:rotate-180"
-          fill="none"
-          strokeWidth="1.75"
-        >
-          <path d="m5 7.5 5 5 5-5" />
-        </svg>
+          className="size-4 shrink-0 text-slate-500 transition-transform group-open:rotate-90"
+        />
       </summary>
-      <div className="space-y-3 bg-slate-50 px-4 py-4 text-xs leading-5 text-slate-600 sm:px-6">
+      <div className="space-y-3 bg-slate-50 px-4 py-4 text-sm leading-6 wrap-anywhere text-slate-600 sm:px-6">
         {call === null ? (
-          <p>Conflicting entries for this rsID. The count includes the ID once and no genotype is shown.</p>
+          <p>Entries for this ID disagree. We counted it once and left the genotype blank.</p>
         ) : call ? (
-          <p className="[overflow-wrap:anywhere]">
+          <p>
             File entry <strong className="font-mono text-slate-800">{call.genotype || "No call"}</strong>
             {" · "}
             {call.assembly ?? "Build unknown"} · {call.strand ?? "unknown"} strand · As imported, without effect allele
@@ -87,7 +84,7 @@ function MarkerEvidence({ marker, call }: { marker: Marker; call?: UserGenotype 
 
 function TopicPanel({ topic, byId }: { topic: ResearchTopic; byId: ReturnType<typeof indexTopicCalls> }) {
   const [query, setQuery] = useState("");
-  const [inFileOnly, setInFileOnly] = useState(false);
+  const [inFileOnly, setInFileOnly] = useState(true);
   const [page, setPage] = useState(0);
   const results = useMemo(() => topicResults(topic, byId, query, inFileOnly), [topic, byId, query, inFileOnly]);
   const pages = Math.ceil(results.length / PAGE_SIZE);
@@ -97,28 +94,31 @@ function TopicPanel({ topic, byId }: { topic: ResearchTopic; byId: ReturnType<ty
   return (
     <section className="surface-panel mt-4 overflow-hidden" aria-label={topic.name}>
       <div className="p-4 sm:p-6">
-        <p className="section-label">
-          {topic.associations} associations · {topic.studies} studies · {topic.papers}{" "}
-          {topic.papers === 1 ? "paper" : "papers"}
-        </p>
-        <h3 className="mt-2 text-xl font-semibold tracking-tight text-slate-950">{topic.question}</h3>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          {topic.context} {publicLink(`https://pubmed.ncbi.nlm.nih.gov/${topic.pmid}/`, "Read the paper")}
-        </p>
-        <details className="mt-3 max-w-3xl text-xs leading-5 text-slate-600">
-          <summary className="cursor-pointer font-semibold text-brand-700">How to read these results</summary>
-          <p className="mt-2">
-            Each row groups research by variant ID (rsID). File IDs appear first, then those with more publications. One
-            paper can contain several studies with overlapping participants. Nearby markers can be inherited together.
-            Counts measure coverage, never the strength or direction of a trait.
+        <h3 className="text-xl font-semibold tracking-tight text-slate-950">{topic.question}</h3>
+        <p className="mt-2 max-w-prose text-sm leading-6 text-slate-700">{topic.context}</p>
+        <Details label="Study details and sources" className="max-w-prose [&_p+p]:mt-3">
+          {publicLink(`https://pubmed.ncbi.nlm.nih.gov/${topic.pmid}/`, "Read the paper")}
+          <p>
+            {topic.associations} associations · {topic.studies} studies · {topic.papers}{" "}
+            {topic.papers === 1 ? "paper" : "papers"}
           </p>
-          <p className="mt-2">
-            An ID can appear even if the genotype is missing or conflicting. The catalog reports nearby or mapped genes,
-            which may have no causal role. Studies may differ in population and methods. A P value describes statistical
-            evidence in a study and cannot predict your outcome.
+          <p>
+            Each row groups studies by marker ID (rsID). IDs in your file come first, then those with more papers. We
+            count each ID once, even if its genotype is missing or conflicting. We don’t check whether your DNA contains
+            the specific version linked to a trait.
           </p>
-        </details>
-        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <p>
+            One paper can include several studies with overlapping participants. Studies can differ in population and
+            methods. Nearby markers can be inherited together, and listed genes may have no causal role. A P value
+            describes the statistical evidence in a study and can’t predict your outcome.
+          </p>
+          <p>
+            Selected studies from the {publicLink(topicSource.homepage, "NHGRI-EBI GWAS Catalog")} ·{" "}
+            {topicSource.sourceRelease} · {publicLink(topicSource.licenseUrl, topicSource.license)}. These studies are
+            available without downloading the full catalog.
+          </p>
+        </Details>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
           <input
             className="field-control min-w-0 sm:max-w-sm"
             aria-label="Search topic evidence"
@@ -142,9 +142,9 @@ function TopicPanel({ topic, byId }: { topic: ResearchTopic; byId: ReturnType<ty
                 setPage(0);
               }}
             />
-            Only IDs in my file
+            Only markers in this file
           </label>
-          <span role="status" className="ml-auto text-xs tabular-nums text-slate-500">
+          <span role="status" className="ml-auto text-sm tabular-nums text-slate-600">
             {visible.length > 0 && `${start + 1}–${start + visible.length} of `}
             {results.length} {results.length === 1 ? "marker" : "markers"}
           </span>
@@ -158,7 +158,7 @@ function TopicPanel({ topic, byId }: { topic: ResearchTopic; byId: ReturnType<ty
           <div className="px-5 py-8 text-center text-sm text-slate-600">
             <p>
               {inFileOnly && !query.trim()
-                ? "No IDs in your file overlap this topic."
+                ? "This file has no markers from these studies."
                 : "No markers match these filters."}
             </p>
             <button
@@ -210,9 +210,7 @@ export function ResearchTopics({ calls }: { calls: UserGenotype[] }) {
     <section aria-label="Research topics" className="min-w-0">
       <h2 className="text-2xl font-semibold tracking-tight text-slate-950">Research topics</h2>
       <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-        Explore markers from genome-wide association studies. An ID in your file means researchers studied that
-        location. We compare identifiers only, so these results cannot tell you whether you carry a reported effect
-        allele.
+        See which markers in your file researchers studied. A match can’t predict your traits.
       </p>
       {!byId ? (
         <p role="status" className="mt-4 text-sm text-slate-600">
@@ -232,8 +230,8 @@ export function ResearchTopics({ calls }: { calls: UserGenotype[] }) {
                   onClick={() => setTopic(item)}
                 >
                   <span className="block text-sm font-semibold text-slate-900">{item.name}</span>
-                  <span className="mt-2 block text-xs tabular-nums text-slate-600">
-                    <strong className="text-lg text-brand-700">{count}</strong> of {item.markers.length} IDs in file
+                  <span className="mt-1 block text-sm tabular-nums text-slate-600">
+                    <strong className="text-lg text-brand-700">{count}</strong> of {item.markers.length} in file
                   </span>
                 </button>
               );
@@ -242,11 +240,6 @@ export function ResearchTopics({ calls }: { calls: UserGenotype[] }) {
           <TopicPanel key={topic.id} topic={topic} byId={byId} />
         </>
       )}
-      <p className="mt-4 text-xs leading-5 text-slate-500">
-        Selected associations from the {publicLink(topicSource.homepage, "NHGRI-EBI GWAS Catalog")} ·{" "}
-        {topicSource.sourceRelease} · {publicLink(topicSource.licenseUrl, topicSource.license)}. The panel is included
-        with the app and works independently of the optional full catalog.
-      </p>
     </section>
   );
 }

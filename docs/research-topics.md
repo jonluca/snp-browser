@@ -1,6 +1,6 @@
 # Research topics
 
-Select a topic to see how many of its published marker IDs appear in your imported calls. The search box accepts an rsID, gene, study accession, publication title, author or PubMed ID. Expand a row for the reported trait, study population, P value and links to the paper and catalog record. The initial screen puts IDs in your file first, with more widely published markers first within each group.
+Select a topic to see how many of its published marker IDs appear in your imported calls. The search box accepts an rsID, gene, study accession, publication title, author or PubMed ID. Expand a row for the reported trait, study population, P value and links to the paper and catalog record. The list starts with markers in the file. Clear **Only markers in this file** to include every published marker in the topic.
 
 | Topic and example paper                                                     | Distinct rsIDs | Associations | Study accessions | Papers |
 | --------------------------------------------------------------------------- | -------------: | -----------: | ---------------: | -----: |

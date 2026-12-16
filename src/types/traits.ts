@@ -18,6 +18,8 @@ export interface TraitEvidence {
 }
 
 export interface TraitPrediction {
+  /** Short reading for the overview. Full labels are preserved in the export. */
+  summary: string;
   label: string;
   description: string;
   /** An absent marker does not establish absence of the trait. */

@@ -1,72 +1,118 @@
-import { BookOpenCheck } from "lucide-react";
-import { panels, isExplorer, type ResultView, type Explorer } from "../data/analysisViews";
+import { useEffect, useRef, useState } from "react";
+import { BookOpenCheck, ChevronDown, FileText, GitCompareArrows, Map, Table2, type LucideIcon } from "lucide-react";
+import { panels, type ResultView, type Explorer } from "../data/analysisViews";
 
 type Props = {
   view: ResultView;
   onSelect: (view: ResultView) => void;
-  isSample: boolean;
   hasReport: boolean;
 };
 
-export function AnalysisNavigation({ view, onSelect, isSample, hasReport }: Props) {
-  const exploring = isExplorer(view);
-  const views: [ResultView, string][] = [
-    ["suggestions", isSample ? "Sample traits" : "About you"],
-    ["topics", "Explore DNA"],
-    ["chromosomes", "Chromosomes"],
-    ["compare", "Compare files"],
-    ["matches", "Reference matches"],
-    ["calls", "Imported calls"],
-  ];
-  if (hasReport) views.push(["report", "Source report"]);
+type Destination = readonly [ResultView, string, LucideIcon, string];
+
+function ViewMenu({
+  view,
+  onSelect,
+  label,
+  items,
+}: Pick<Props, "view" | "onSelect"> & { label: string; items: readonly Destination[] }) {
+  const [open, setOpen] = useState(false);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const active = items.some(([id]) => view === id);
+
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: Event) => {
+      if (event.target instanceof Node && !wrapper.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
   return (
-    <>
-      <nav aria-label="Analysis results" className="analysis-nav">
-        {views.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className="nav-item"
-            onClick={() => onSelect(id)}
-            aria-current={(id === "topics" ? exploring : view === id) ? "page" : undefined}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      {exploring && (
-        <nav aria-label="Explore DNA" className="mb-5 -mt-1 flex flex-wrap gap-2">
-          <label className="flex w-full items-center gap-3 sm:hidden">
-            <span className="section-label shrink-0">Explore</span>
-            <select
-              className="field-control min-w-0"
-              aria-label="Choose a DNA panel"
-              value={view}
-              onChange={(event) => onSelect(event.target.value as Explorer)}
-            >
-              {panels.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {panels.map(([id, label, Icon, description]) => (
+    <div
+      ref={wrapper}
+      className="sm:relative"
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") close();
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        className="nav-item max-sm:gap-1"
+        aria-current={active ? "true" : undefined}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {label}
+        <ChevronDown aria-hidden="true" className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="absolute inset-x-0 top-full z-30 max-h-[min(65dvh,32rem)] overflow-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 sm:right-auto sm:w-[20rem]">
+          {items.map(([id, title, Icon, hint]) => (
             <button
               key={id}
               type="button"
-              title={description}
-              className="filter-chip hidden min-h-9 gap-2 sm:inline-flex"
-              onClick={() => onSelect(id)}
-              aria-pressed={view === id}
+              aria-current={id === view ? "page" : undefined}
+              className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-900 hover:bg-slate-50 focus-visible:-outline-offset-2 aria-current:bg-brand-50"
+              onClick={() => {
+                close();
+                onSelect(id);
+              }}
             >
-              <Icon className="size-4" aria-hidden="true" />
-              {label}
+              <Icon aria-hidden="true" className="size-[18px] shrink-0 text-brand-600" />
+              <span>
+                <span className="block font-semibold">{title}</span>
+                <span className="block text-[13px] leading-5 text-slate-600">{hint}</span>
+              </span>
             </button>
           ))}
-        </nav>
+        </div>
       )}
-    </>
+    </div>
+  );
+}
+
+export function AnalysisNavigation({ view, onSelect, hasReport }: Props) {
+  const tools: Destination[] = [
+    ["chromosomes", "Chromosomes", Map, "Find variants on a chromosome"],
+    ["compare", "Compare files", GitCompareArrows, "See where two DNA files differ"],
+    ["calls", "Imported calls", Table2, "Search the original file entries"],
+  ];
+  if (hasReport) tools.push(["report", "Source report", FileText, "Read the imported report"]);
+
+  return (
+    <nav aria-label="Analysis results" className="analysis-nav">
+      <button
+        type="button"
+        className="nav-item"
+        onClick={() => onSelect("suggestions")}
+        aria-current={view === "suggestions" ? "page" : undefined}
+      >
+        Overview
+      </button>
+      <ViewMenu view={view} onSelect={onSelect} label="Explore" items={panels} />
+      <button
+        type="button"
+        className="nav-item"
+        onClick={() => onSelect("matches")}
+        aria-current={view === "matches" ? "page" : undefined}
+      >
+        Matches
+      </button>
+      <ViewMenu view={view} onSelect={onSelect} label="Tools" items={tools} />
+    </nav>
   );
 }
 
@@ -82,8 +128,7 @@ export function IncludedSources({ onSelect }: { onSelect?: (view: Explorer) => v
         Included with the app
       </h2>
       <p className="mt-2 text-sm leading-6 text-slate-600">
-        These small, curated panels work offline once the app is saved. Each covers selected markers.{" "}
-        {onSelect ? "Choose a panel to open your analysis." : "Open a DNA file or try the sample to explore them."}
+        These studies cover selected markers and work offline after you save the app.
       </p>
       <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {panels.map(([id, label, Icon, description]) => {

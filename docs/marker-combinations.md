@@ -1,6 +1,6 @@
 # Marker combinations
 
-After opening a DNA file or the sample, select **Explore DNA → Marker combinations**. Each row identifies a specific genetic feature and counts how many times its highlighted base occurs in the two called bases at that site. A verified row can have zero copies. Each card reports how many sites could be interpreted. The CSV includes all sites, limitations, citations, and the rule version.
+After opening a DNA file or the sample, select **Explore → Marker combinations**. Each row identifies a specific genetic feature and counts how many times its highlighted base occurs in the two called bases at that site. A verified row can have zero copies. Each card reports how many sites could be interpreted. The CSV includes all sites, limitations, citations, and the rule version.
 
 ## Reading the checklists
 

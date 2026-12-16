@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ExternalLink, History } from "lucide-react";
+import { Details } from "./Details";
 import { useClinVarHistory } from "../hooks/useClinVarHistory";
 import type { UserGenotype } from "../types/snp";
 import type { HistoryResult } from "../utils/clinVarHistory";
@@ -33,32 +34,17 @@ function HistoryCard({ row, from, to }: Releases & { row: HistoryResult }) {
           ClinVar {row.variationId} <ExternalLink className="size-3" aria-hidden="true" />
         </a>
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs leading-5 text-slate-600">
-        {row.status !== "unresolved" && (
-          <span>
-            Reported call <b className="font-mono">{call.genotype}</b>
-            {call.strand === "minus" && " (minus strand)"}
-          </span>
-        )}
-        <span>
-          Reference{" "}
-          {call.assembly === "GRCh37" || call.assembly === "GRCh38"
-            ? `${call.assembly} · ${row.chromosome}:${call.assembly === "GRCh37" ? row.position37 : row.position38}`
-            : `GRCh37 · ${row.chromosome}:${row.position37} / GRCh38 · ${row.chromosome}:${row.position38}`}
-        </span>
-        <span>
-          ClinVar allele{" "}
-          <b className="font-mono">
-            {row.ref} → {row.alt}
-          </b>
-        </span>
-      </div>
       {row.status === "allele" ? (
         <>
-          <p className="mt-4 text-sm font-medium text-slate-900">
-            {row.condition} <span className="text-xs font-normal text-slate-500">· {row.rcv}</span>
+          <p className="mt-1 text-sm text-slate-700">{row.condition}</p>
+          <p className="mt-3 text-sm font-medium text-slate-800">
+            {classificationChanged
+              ? reviewChanged
+                ? "Classification and review status changed"
+                : "Classification changed"
+              : "Review status changed"}
           </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {[
               [from, row.before, row.reviewBefore],
               [to, row.after, row.reviewAfter],
@@ -67,21 +53,24 @@ function HistoryCard({ row, from, to }: Releases & { row: HistoryResult }) {
                 <time dateTime={date} className="text-xs font-medium text-slate-600">
                   {date}
                 </time>
-                <p className="mt-1 text-sm font-semibold text-slate-950">
-                  <span className="sr-only">Classification </span>
-                  {classification}
-                </p>
-                <p className="mt-1 text-xs leading-5 text-slate-600">
-                  <span className="sr-only">Review status </span>
-                  {review}
-                </p>
+                {classificationChanged && (
+                  <p className="mt-1 text-sm font-semibold text-slate-950">
+                    <span className="sr-only">Classification </span>
+                    {classification}
+                  </p>
+                )}
+                {reviewChanged && (
+                  <p className="mt-1 text-sm leading-5 text-slate-800">
+                    <span className="sr-only">Review status </span>
+                    {review}
+                  </p>
+                )}
               </div>
             ))}
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {classificationChanged && <span className="tag">Classification changed</span>}
-            {reviewChanged && <span className="tag">Review status changed</span>}
-          </div>
+          {!classificationChanged && (
+            <p className="mt-2 text-sm text-slate-600">Classification unchanged · {row.after}</p>
+          )}
         </>
       ) : (
         <p className="mt-3 text-sm leading-6 text-slate-600">
@@ -89,6 +78,28 @@ function HistoryCard({ row, from, to }: Releases & { row: HistoryResult }) {
           {row.reason}
         </p>
       )}
+      <Details className="mt-3" label="Variant details">
+        {row.status !== "unresolved" && (
+          <p>
+            File genotype <b className="font-mono">{call.genotype}</b>
+            {call.strand === "minus" && " (minus strand)"}
+          </p>
+        )}
+        <p>
+          Reference{" "}
+          {call.assembly === "GRCh37" || call.assembly === "GRCh38"
+            ? `${call.assembly} · ${row.chromosome}:${call.assembly === "GRCh37" ? row.position37 : row.position38}`
+            : `GRCh37 · ${row.chromosome}:${row.position37} / GRCh38 · ${row.chromosome}:${row.position38}`}
+        </p>
+        <p>
+          ClinVar allele{" "}
+          <b className="font-mono">
+            {row.ref} → {row.alt}
+          </b>
+        </p>
+        {row.status === "allele" && <p>Condition record {row.rcv}</p>}
+        {row.status === "allele" && !reviewChanged && <p>Review status unchanged · {row.reviewAfter}</p>}
+      </Details>
     </article>
   );
 }
@@ -158,19 +169,21 @@ function HistoryList({ rows, total, from, to, periods, period, setPeriod }: Comp
           </label>
         </div>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Compare your file with {total.toLocaleString()} changes between two archived ClinVar releases. The
-          classification describes a variant’s relationship to a condition. Review status indicates the level of review
-          behind that classification.
+          {counts.allele
+            ? `${counts.allele.toLocaleString()} of ${total.toLocaleString()} updated ClinVar records ${counts.allele === 1 ? "describes" : "describe"} a DNA change in your file.`
+            : `No confirmed allele matches among ${total.toLocaleString()} updated ClinVar records.`}
         </p>
-        <p className="mt-2 text-xs leading-5 text-slate-600">
-          These snapshots may be outdated. Confirm findings with a qualified clinician before making medical decisions.
+        <p className="mt-1 text-sm leading-6 text-slate-600">
+          These archives may be out of date. Check with a clinician before making medical decisions.
         </p>
-        <details className="mt-2 text-xs leading-5 text-slate-600">
-          <summary className="cursor-pointer font-semibold text-brand-700">Which records are included?</summary>
-          <p className="mt-1">
+        <Details className="mt-1" label="How to read these changes">
+          <p>
+            An allele match means your file includes the DNA change described in the record. Classification describes
+            its link to a condition. Review status shows the level of review behind that classification.
+          </p>
+          <p className="mt-2">
             This comparison covers selected single-base germline variants with one named condition and a stable identity
-            on GRCh37 and GRCh38. It excludes new or removed records. Changes that reverted before the second release
-            are invisible here.
+            on GRCh37 and GRCh38. It skips new or removed records and changes reversed between releases.
           </p>
           <a
             href="https://www.ncbi.nlm.nih.gov/clinvar/docs/downloads/"
@@ -180,9 +193,9 @@ function HistoryList({ rows, total, from, to, periods, period, setPeriod }: Comp
           >
             NCBI ClinVar variant summaries
           </a>
-        </details>
+        </Details>
         {rows.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Match type">
+          <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Match type">
             {GROUPS.map(([status, label]) => (
               <button
                 type="button"
@@ -212,7 +225,7 @@ function HistoryList({ rows, total, from, to, periods, period, setPeriod }: Comp
                   setQuery(event.target.value);
                   setPage(0);
                 }}
-                className="mt-1 block w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal"
+                className="field-control mt-1 font-normal"
                 placeholder={group === "allele" ? "Gene, variant ID, or condition" : "Gene or variant ID"}
               />
             </label>
@@ -224,7 +237,7 @@ function HistoryList({ rows, total, from, to, periods, period, setPeriod }: Comp
                   setChange(event.target.value);
                   setPage(0);
                 }}
-                className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
+                className="field-control mt-1 font-normal"
               >
                 <option value="all">All changes</option>
                 <option value="classification">Classification changed</option>
@@ -238,8 +251,8 @@ function HistoryList({ rows, total, from, to, periods, period, setPeriod }: Comp
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <p role="status" className="text-xs tabular-nums text-slate-600">
-              Showing {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} of {filtered.length.toLocaleString()}{" "}
-              records
+              {last > 0 && `${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} of `}
+              {filtered.length.toLocaleString()} {filtered.length === 1 ? "record" : "records"}
             </p>
             {last > 0 && (
               <div className="flex gap-2">
@@ -271,7 +284,7 @@ function HistoryList({ rows, total, from, to, periods, period, setPeriod }: Comp
           {counts[group]
             ? "No records match these filters."
             : group === "allele"
-              ? "No changed records in this subset match a confirmed allele in your file. This cannot rule out a condition."
+              ? "A lack of matches cannot rule out a condition."
               : group === "unresolved"
                 ? "No unresolved matches in this comparison."
                 : "No other alleles found at matching locations."}

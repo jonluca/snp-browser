@@ -20,7 +20,7 @@ export function StartAnalysis({ disabled, onFileSelect, onBrowse, onReferences }
             Explore your DNA
           </h1>
           <p className="mt-4 max-w-[475px] text-base leading-relaxed text-balance text-slate-600 sm:text-[17px]">
-            Discover traits, explore genetic variants, and see the research behind them.
+            See your traits and the research behind them.
           </p>
           <p className="mt-4 inline-flex items-center gap-2 text-[13px] font-medium text-emerald-800 sm:text-sm">
             <ShieldCheck className="size-[18px] shrink-0 text-emerald-600" aria-hidden="true" />
@@ -43,7 +43,7 @@ export function StartAnalysis({ disabled, onFileSelect, onBrowse, onReferences }
             <span>
               <span className="block font-semibold tracking-tight text-slate-950">Browse variants</span>
               <span className="mt-1 block text-[13px] leading-5 text-slate-500">
-                Search by rsID, gene, or condition.
+                Search by variant, gene or condition.
               </span>
             </span>
             <ArrowRight
@@ -57,9 +57,7 @@ export function StartAnalysis({ disabled, onFileSelect, onBrowse, onReferences }
             </span>
             <span>
               <span className="block font-semibold tracking-tight text-slate-950">Data sources</span>
-              <span className="mt-1 block text-[13px] leading-5 text-slate-500">
-                Download reference datasets for offline use.
-              </span>
+              <span className="mt-1 block text-[13px] leading-5 text-slate-500">Save studies for offline use.</span>
             </span>
             <ArrowRight
               aria-hidden="true"

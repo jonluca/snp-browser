@@ -2,9 +2,9 @@
 
 After importing a file, choose a chromosome to see entries in position order. Each strip spans one chromosome independently. The number at its right is the count of imported rows, including duplicates and any retained no-calls. A blank interval means the file has no entries there. No reference genotype or sequencing coverage can be inferred from a gap.
 
-Choose a bar to zoom in, use the arrows to pan, or enter an exact one-based start and end in base pairs. Both endpoints are included. Each bar represents a coordinate interval and its height reflects the number of file entries relative to the largest count in view. Focusing a populated bar reveals its range and counts. The same navigation is available from the keyboard. **Reset** restores the entire chromosome.
+Choose a bar to zoom in, use the arrows to pan, or open **Go to an exact range** to enter a one-based start and end in base pairs. Both endpoints are included. Each bar represents a coordinate interval and its height reflects the number of file entries relative to the largest count in view. Focusing a populated bar reveals its range and counts. The same navigation is available from the keyboard. **Reset** restores the entire chromosome.
 
-Colors show the highest reading priority in each interval using the same rules as **Reference matches**. They represent review order only. The list filter works on each entry's highest priority, leaving the chart and chromosome totals unchanged. An entry can have several linked records without increasing the entry count. Choose **View** for the specific reference record, evidence, and limitations. The map reuses the current analysis, so update it after changing enabled sources.
+Colors show the highest reading priority in each interval using the same rules as **Matches**. They represent review order only. The list filter works on each entry's highest priority, leaving the chart and chromosome totals unchanged. An entry can have several linked records without increasing the entry count. Choose **View** for the specific reference record, evidence, and limitations. The map reuses the current analysis, so update it after changing enabled sources.
 
 ## Coordinates
 

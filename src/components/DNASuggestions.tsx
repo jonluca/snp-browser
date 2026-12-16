@@ -1,7 +1,8 @@
-import { useState } from "react";
 import {
   ArrowRight,
-  ChevronDown,
+  BookOpenCheck,
+  Landmark,
+  Microscope,
   Dna,
   Download,
   Ear,
@@ -21,6 +22,9 @@ import type { TraitAnalysis, TraitResult } from "../types/traits";
 import type { ReferencePackState } from "../types/annotations";
 import type { HaplogroupAnalysis } from "../types/haplogroups";
 import { buildCsv, downloadCsvFile } from "../utils/csvExport";
+import type { ResultView } from "../data/analysisViews";
+import { ResultRow } from "./ResultRow";
+import { Details } from "./Details";
 import { HaplogroupSummary } from "./HaplogroupSummary";
 
 const STATUS_LABELS = {
@@ -30,57 +34,44 @@ const STATUS_LABELS = {
   conflicting: "Conflicting calls",
 };
 
-const TRAIT_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
-  "lactase-persistence": { icon: Milk, color: "bg-blue-50 text-blue-700" },
-  "earwax-type": { icon: Ear, color: "bg-violet-50 text-violet-700" },
-  "eye-pigmentation": { icon: Eye, color: "bg-cyan-50 text-cyan-700" },
-  "ptc-bitterness": { icon: Leaf, color: "bg-emerald-50 text-emerald-700" },
-  freckling: { icon: Sun, color: "bg-amber-50 text-amber-700" },
-  "alcohol-flushing": { icon: Wine, color: "bg-rose-50 text-rose-700" },
-  "floral-scent": { icon: Flower2, color: "bg-fuchsia-50 text-fuchsia-700" },
-  "asparagus-odor": { icon: Sprout, color: "bg-lime-50 text-lime-700" },
-  "cilantro-soap": { icon: Salad, color: "bg-green-50 text-green-700" },
-  "hair-thickness": { icon: Scissors, color: "bg-orange-50 text-orange-700" },
-  "hair-shape": { icon: Waves, color: "bg-indigo-50 text-indigo-700" },
+const TRAITS: Record<string, { icon: LucideIcon; color: string; name: string }> = {
+  "lactase-persistence": { name: "Lactose digestion", icon: Milk, color: "bg-blue-50 text-blue-700" },
+  "earwax-type": { name: "Earwax", icon: Ear, color: "bg-violet-50 text-violet-700" },
+  "eye-pigmentation": { name: "Eye color", icon: Eye, color: "bg-cyan-50 text-cyan-700" },
+  "ptc-bitterness": { name: "Bitter taste (PTC)", icon: Leaf, color: "bg-emerald-50 text-emerald-700" },
+  freckling: { name: "Freckles", icon: Sun, color: "bg-amber-50 text-amber-700" },
+  "alcohol-flushing": { name: "Flushing after alcohol", icon: Wine, color: "bg-rose-50 text-rose-700" },
+  "floral-scent": { name: "Floral scents", icon: Flower2, color: "bg-fuchsia-50 text-fuchsia-700" },
+  "asparagus-odor": { name: "Odor after asparagus", icon: Sprout, color: "bg-lime-50 text-lime-700" },
+  "cilantro-soap": { name: "Cilantro taste", icon: Salad, color: "bg-green-50 text-green-700" },
+  "hair-thickness": { name: "Hair thickness", icon: Scissors, color: "bg-orange-50 text-orange-700" },
+  "hair-shape": { name: "Hair shape", icon: Waves, color: "bg-indigo-50 text-indigo-700" },
 };
 
-function TraitCard({ result }: { result: TraitResult }) {
+function TraitRow({ result }: { result: TraitResult }) {
   const prediction = result.status === "matched" ? result.prediction : undefined;
-  const { icon: Icon, color } = TRAIT_ICONS[result.id] ?? { icon: Dna, color: "bg-brand-50 text-brand-700" };
+  const trait = TRAITS[result.id];
   return (
-    <article className="surface-panel flex min-w-0 flex-col">
-      <div className="flex-1 p-5">
-        <div className="flex items-center gap-3">
-          <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${color}`}>
-            <Icon className="size-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="text-[15px] font-semibold leading-5 tracking-tight text-slate-950">{result.title}</h3>
-            <p className="mt-1 text-xs text-slate-500">
-              <span className="font-mono">{result.rsid}</span> · {result.gene}
-            </p>
-          </div>
-          {result.genotype && (
-            <span className="ml-auto rounded-md bg-slate-100 px-2 py-1 font-mono text-sm font-semibold text-slate-700">
-              <span className="sr-only">Forward genotype </span>
-              {result.genotype}
-            </span>
-          )}
-        </div>
-        <p className="mt-5 text-lg font-semibold leading-6 tracking-tight text-balance text-slate-950">
-          {prediction?.label ?? STATUS_LABELS[result.status]}
-        </p>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">{prediction?.description ?? result.reason}</p>
-      </div>
-      <details className="group mx-5 border-t border-slate-200 text-[13px] leading-5 open:pb-5">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-3 font-medium text-brand-700 hover:text-brand-600 [&::-webkit-details-marker]:hidden">
+    <ResultRow
+      title={trait?.name ?? result.title}
+      icon={trait?.icon ?? Dna}
+      color={trait?.color}
+      result={prediction?.summary ?? STATUS_LABELS[result.status]}
+    >
+      <p>{prediction?.description ?? result.reason}</p>
+      <div className="my-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+        <span className="font-medium text-slate-800">{result.gene}</span>
+        <span className="font-mono">{result.rsid}</span>
+        {result.genotype && (
           <span>
-            Evidence & limitations<span className="sr-only"> for {result.title}</span>
+            Forward genotype <strong className="font-mono text-slate-800">{result.genotype}</strong>
           </span>
-          <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
-        </summary>
-        <p className="mb-2 text-xs text-slate-500">
-          {result.category} · {STATUS_LABELS[result.status]}
+        )}
+      </div>
+      <Details label="Evidence and limitations">
+        <p className="mb-2 text-slate-500">
+          {result.category} · {result.title}
+          {prediction && ` · ${prediction.label}`}
         </p>
         <p className="font-semibold text-slate-800">{result.evidence.label}</p>
         <p className="mt-2 text-slate-600">{result.evidence.summary}</p>
@@ -112,8 +103,8 @@ function TraitCard({ result }: { result: TraitResult }) {
             Reference allele mapping ↗
           </a>
         </div>
-      </details>
-    </article>
+      </Details>
+    </ResultRow>
   );
 }
 
@@ -122,19 +113,19 @@ export function DNASuggestions({
   haplogroups,
   packs,
   onReferences,
-  onMatches,
+  onSelect,
   matching = false,
 }: {
   analysis: TraitAnalysis;
   haplogroups?: HaplogroupAnalysis;
   packs: ReferencePackState[];
   onReferences: () => void;
-  onMatches: () => void;
+  onSelect: (view: ResultView) => void;
   matching?: boolean;
 }) {
-  const [onlyGuesses, setOnlyGuesses] = useState(false);
   const enabled = packs.filter((state) => state.status === "ready" && state.enabled);
-  const results = onlyGuesses ? analysis.results.filter((result) => result.status === "matched") : analysis.results;
+  const estimates = analysis.results.filter((result) => result.status === "matched");
+  const unavailable = analysis.results.filter((result) => result.status !== "matched");
   const exportSummary = () =>
     downloadCsvFile(
       "dna-suggestions.csv",
@@ -153,81 +144,93 @@ export function DNASuggestions({
       ]),
     );
   return (
-    <section aria-label="What your DNA suggests" className="min-w-0 pt-3">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-950">Everyday traits</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            <span className="font-medium text-slate-800">
-              {analysis.summary.matched} of {analysis.summary.total} markers interpreted on this device.
-            </span>{" "}
-            Each estimate uses one marker. Other genes and your environment also shape these traits.
-          </p>
+    <section
+      aria-label="DNA overview"
+      className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)] lg:gap-6"
+    >
+      <div className="surface-panel min-w-0">
+        <div className="px-4 pt-4 pb-3 sm:px-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-semibold tracking-tight text-slate-950">Everyday traits</h2>
+            <button type="button" className="export-link" aria-label="Export traits" onClick={exportSummary}>
+              <Download className="size-4" aria-hidden="true" />
+              Export
+            </button>
+          </div>
+          {estimates.length ? (
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              Each estimate uses one DNA marker. Other genes and your environment matter too.
+            </p>
+          ) : (
+            <p role="status" className="mt-1 text-sm leading-6 text-slate-600">
+              This file doesn’t have enough usable data for a trait estimate.
+            </p>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
-            <input
-              type="checkbox"
-              className="size-4 cursor-pointer accent-brand-600"
-              checked={onlyGuesses}
-              onChange={(event) => setOnlyGuesses(event.currentTarget.checked)}
-            />
-            Estimates only
-          </label>
-          <button type="button" className="secondary-button inline-flex items-center gap-2" onClick={exportSummary}>
-            <Download className="size-4" aria-hidden="true" />
-            Export traits
-          </button>
+        <div className="divide-y divide-slate-100 border-t border-slate-100">
+          {estimates.map((result) => (
+            <TraitRow key={result.id} result={result} />
+          ))}
+          {unavailable.length > 0 && (
+            <Details className="px-4 py-1 sm:px-5" label={`Traits without estimates (${unavailable.length})`}>
+              <div className="divide-y divide-slate-100">
+                {unavailable.map((result) => (
+                  <TraitRow key={result.id} result={result} />
+                ))}
+              </div>
+            </Details>
+          )}
+        </div>
+        <div className="border-t border-slate-100 px-4 py-3 text-[13px] leading-5 text-slate-500 sm:px-5">
+          <p>These estimates can’t diagnose a condition or measure disease risk.</p>
+          <Details label="How estimates work">
+            <p>
+              We could read {estimates.length} of {analysis.summary.total} trait markers in this file. Each result
+              describes a link seen in studies. How well it applies to one person can vary.
+            </p>
+            <p className="mt-2">
+              Rule set {analysis.rulesVersion} · Reviewed {analysis.reviewedAt}
+            </p>
+          </Details>
         </div>
       </div>
-      {results.length ? (
-        <div className="grid gap-4 has-[details[open]]:items-start sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((result) => (
-            <TraitCard key={result.id} result={result} />
+      <div className="grid min-w-0 gap-5">
+        {haplogroups && <HaplogroupSummary analysis={haplogroups} />}
+        <section className="surface-panel min-w-0 p-4 sm:p-5">
+          <h2 className="mb-2 text-lg font-semibold tracking-tight text-slate-950">Explore more</h2>
+          {(
+            [
+              ["topics", Microscope, "Coffee, sleep and mosquito bites"],
+              ["ancient", Landmark, "Ancient DNA"],
+              ["matches", BookOpenCheck, matching ? "Matching references…" : "Reference matches"],
+            ] as const
+          ).map(([view, Icon, title]) => (
+            <button
+              key={view}
+              type="button"
+              disabled={matching}
+              onClick={() => onSelect(view)}
+              className="group flex min-h-12 w-full cursor-pointer items-center gap-3 py-2 text-left text-sm font-medium text-slate-800 hover:text-brand-700 disabled:cursor-wait disabled:opacity-60"
+            >
+              <Icon aria-hidden="true" className="size-[18px] shrink-0 text-brand-600" />
+              {title}
+              <ArrowRight
+                className="ml-auto size-4 shrink-0 text-slate-400 group-hover:text-brand-600"
+                aria-hidden="true"
+              />
+            </button>
           ))}
-        </div>
-      ) : (
-        <div className="surface-panel px-6 py-12 text-center text-sm leading-6 text-slate-600" role="status">
-          No trait estimates are available for this file.{" "}
-          <button
-            type="button"
-            className="cursor-pointer font-medium text-brand-700 hover:underline"
-            onClick={() => setOnlyGuesses(false)}
-          >
-            Show all markers
-          </button>
-        </div>
-      )}
-      <p className="mt-4 text-xs leading-5 text-slate-500">
-        These estimates cannot diagnose a condition or measure disease risk. Rule set {analysis.rulesVersion} · reviewed{" "}
-        {analysis.reviewedAt}.
-      </p>
-      {haplogroups && <HaplogroupSummary analysis={haplogroups} />}
-      <div className="surface-panel mt-8 grid gap-5 p-5 sm:p-6 lg:grid-cols-[1fr_auto] lg:items-center">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-slate-950">Research on your variants</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            {enabled.length
-              ? `${enabled.length} additional ${enabled.length === 1 ? "source is" : "sources are"} enabled. `
-              : "Add clinical, gene–disease, population, and research datasets. "}
-            Compare evidence and coverage across sources and check how each reported disease association relates to your
-            call.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="secondary-button" disabled={matching} onClick={onReferences}>
-            Manage data sources
-          </button>
-          <button
-            type="button"
-            className="primary-button inline-flex items-center gap-2"
-            disabled={matching}
-            onClick={onMatches}
-          >
-            {matching ? "Matching references…" : "View reference matches"}
-            {!matching && <ArrowRight className="size-4" aria-hidden="true" />}
-          </button>
-        </div>
+          <div className="mt-2 border-t border-slate-100 pt-3">
+            <button
+              type="button"
+              disabled={matching}
+              className="cursor-pointer text-sm font-medium text-brand-700 hover:underline disabled:cursor-wait"
+              onClick={onReferences}
+            >
+              {enabled.length ? `Manage data sources (${enabled.length} enabled)` : "Add data sources"}
+            </button>
+          </div>
+        </section>
       </div>
     </section>
   );

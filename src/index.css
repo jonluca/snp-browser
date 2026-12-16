@@ -87,29 +87,15 @@ textarea {
     }
   }
   .analysis-nav {
-    @apply mb-6 flex flex-wrap gap-x-4 border-b border-slate-200 sm:gap-x-7;
-  }
-  @media (width < 920px) {
-    .analysis-nav {
-      @apply grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1;
-    }
-    .analysis-nav .nav-item {
-      @apply rounded-lg px-1 py-1.5 text-xs sm:text-sm;
-    }
-    .analysis-nav .nav-item[aria-current="page"] {
-      @apply bg-brand-50 font-semibold;
-    }
-    .analysis-nav .nav-item[aria-current="page"]::after {
-      content: none;
-    }
+    @apply relative mb-4 flex justify-between gap-1 border-b border-slate-200 sm:mb-6 sm:justify-start sm:gap-x-8;
   }
   .nav-item {
     @apply relative inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 text-xs font-medium text-slate-600 transition-colors hover:text-brand-700 disabled:cursor-wait min-[500px]:text-sm;
   }
-  .nav-item[aria-current="page"] {
+  .nav-item[aria-current] {
     @apply text-brand-700;
   }
-  .nav-item[aria-current="page"]::after {
+  .nav-item[aria-current]::after {
     content: "";
     @apply absolute inset-x-0 -bottom-px h-[3px] rounded-t-full bg-brand-600;
   }
@@ -218,6 +204,9 @@ textarea {
   }
   .field-control {
     @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 transition placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100;
+  }
+  .export-link {
+    @apply inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50;
   }
   .primary-button {
     @apply cursor-pointer rounded-[10px] bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500;

@@ -11,6 +11,7 @@ import {
   type ComparisonPage,
 } from "../utils/fileComparison";
 import type { CompareFilesApi } from "../workers/compareFiles.worker";
+import { Details } from "./Details";
 import ComparisonWorker from "../workers/compareFiles.worker?worker";
 
 type Summary = Awaited<ReturnType<CompareFilesApi["compare"]>>;
@@ -31,61 +32,59 @@ export function CompareFiles({
     <section aria-label="Compare DNA files" className="surface-panel overflow-hidden">
       <header className="p-5 sm:p-6">
         <h2 className="text-xl font-semibold tracking-tight text-slate-950">Compare two DNA files</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          See what a second test of the same person adds. Both files stay on this device. The comparison never merges
-          calls or changes the first analysis.
-        </p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <div className="subtle-panel p-4">
-            <h3 className="section-label">First file</h3>
-            <p className="mt-2 break-all text-sm font-semibold text-slate-900">{fileName}</p>
-            <p className="mt-1 text-xs text-slate-500">{calls.length.toLocaleString()} imported calls</p>
-          </div>
-          <div className="rounded-lg border border-dashed border-brand-200 bg-brand-50/50 p-4">
-            <h3 className="section-label">Second file</h3>
-            {second ? (
-              <p className="mt-2 break-all text-sm font-semibold text-slate-900">{second.name}</p>
-            ) : (
-              <>
-                {isDemo ? (
-                  <button type="button" className="primary-button mt-2" onClick={() => setSecond(createDemoFile(true))}>
-                    Compare with second demo
+        {second ? (
+          <p className="mt-1 text-sm text-slate-600 [overflow-wrap:anywhere]">
+            {fileName} and {second.name}
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              See what a second test from the same person adds. Both files stay separate on this device.
+            </p>
+            <div className="mt-4">
+              {isDemo ? (
+                <button type="button" className="primary-button" onClick={() => setSecond(createDemoFile(true))}>
+                  Compare with second demo
+                </button>
+              ) : (
+                <>
+                  <input
+                    type="file"
+                    className="hidden"
+                    aria-label="Second DNA file"
+                    ref={input}
+                    accept={[...getSupportedExtensions(), ".zip"].join(",")}
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = "";
+                      if (file) setSecond(file);
+                    }}
+                  />
+                  <button type="button" className="primary-button" onClick={() => input.current?.click()}>
+                    Choose a second file
                   </button>
-                ) : (
-                  <>
-                    <input
-                      type="file"
-                      className="hidden"
-                      aria-label="Second DNA file"
-                      ref={input}
-                      accept={[...getSupportedExtensions(), ".zip"].join(",")}
-                      onChange={(event) => {
-                        const file = event.currentTarget.files?.[0];
-                        event.currentTarget.value = "";
-                        if (file) setSecond(file);
-                      }}
-                    />
-                    <button type="button" className="primary-button mt-2" onClick={() => input.current?.click()}>
-                      Choose a second file
-                    </button>
-                  </>
-                )}
-                <p className="mt-2 text-xs leading-5 text-slate-600">
-                  {isDemo
-                    ? "Explore changes with another synthetic file. Open your own DNA export first to compare personal files."
-                    : "Raw DNA export, single-sample VCF, Promethease HTML or ZIP."}
-                </p>
-              </>
-            )}
-          </div>
-        </div>
-        <p className="mt-4 text-xs leading-5 text-slate-500">
-          Agreement requires the same declared genome build, position, known strands and matching allele counts. We
-          compare single-base calls in forward orientation, ignoring allele order. Omitted or filtered calls cannot
-          establish a reference genotype.
-        </p>
+                </>
+              )}
+              <p className="mt-2 text-sm leading-5 text-slate-600">
+                {isDemo
+                  ? "To compare your own files, start by opening your first DNA export."
+                  : "Raw DNA, single-sample VCF, Promethease HTML or ZIP."}
+              </p>
+            </div>
+          </>
+        )}
       </header>
       {second && <Comparison calls={calls} file={second} onClear={() => setSecond(null)} />}
+      <Details className="border-t border-slate-200 px-5 sm:px-6" label="How are markers compared?">
+        <p>
+          We compare single-base calls at the same position on the same genome build. Both files must specify the strand
+          and report the same number of alleles. We read both on the forward strand and ignore allele order.
+        </p>
+        <p className="mt-2">
+          Repeated markers count once. Agreement excludes unresolved markers and markers found in only one file. A
+          missing or filtered call cannot establish a reference genotype.
+        </p>
+      </Details>
     </section>
   );
 }
@@ -130,6 +129,8 @@ function Comparison({ calls, file, onClear }: { calls: UserGenotype[]; file: Fil
       worker?.terminate();
     };
   }, [calls, file]);
+  const counts = results?.summary.counts;
+  const comparable = counts ? counts.different + counts.same : 0;
   return (
     <div className="border-t border-slate-200">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
@@ -137,23 +138,78 @@ function Comparison({ calls, file, onClear }: { calls: UserGenotype[]; file: Fil
           <p role="alert" className="min-w-0 break-words text-sm text-red-700">
             {error}
           </p>
+        ) : counts ? (
+          <p className="text-lg font-semibold text-slate-900" role="status">
+            {comparable
+              ? `Both files agree on ${counts.same.toLocaleString()} of ${comparable.toLocaleString()} comparable ${comparable === 1 ? "marker" : "markers"}`
+              : "No comparable markers"}
+          </p>
         ) : (
           <p className="text-sm text-slate-600" role="status">
-            {results ? `${results.summary.secondCount.toLocaleString()} calls in the second file` : progress}
+            {progress}
           </p>
         )}
         <button type="button" className="secondary-button" onClick={onClear}>
           {error ? "Choose another file" : results ? "Clear comparison" : "Cancel comparison"}
         </button>
       </div>
-      {results && !error && <ComparisonResults {...results} />}
+      {results && !error && <ComparisonResults {...results} firstCount={calls.length} />}
     </div>
   );
 }
 
-function ComparisonResults({ api, summary }: Results) {
+function ComparisonResults({ api, summary, firstCount }: Results & { firstCount: number }) {
   const { counts, addedTraits, warnings, errors } = summary;
-  const comparable = counts.different + counts.same;
+  return (
+    <div className="px-5 pb-3 sm:px-6">
+      <p className="text-sm leading-6 text-slate-700">
+        {counts.different.toLocaleString()} {counts.different === 1 ? "difference" : "differences"} ·{" "}
+        {counts.first.toLocaleString()} only in the first file · {counts.second.toLocaleString()} only in the second ·{" "}
+        {counts.unresolved.toLocaleString()} unresolved
+      </p>
+      <p className="mt-1 text-sm text-slate-600">This comparison cannot verify identity or relatedness.</p>
+      {errors > 0 && (
+        <p className="mt-2 text-sm text-amber-900">
+          {errors.toLocaleString()} {errors === 1 ? "parse error" : "parse errors"} in the second file.
+        </p>
+      )}
+      {warnings.length > 0 && (
+        <Details label={`Second file import notes (${warnings.length})`}>
+          {warnings.map((warning, i) => (
+            <p key={i}>{warning}</p>
+          ))}
+        </Details>
+      )}
+      {addedTraits.length > 0 && (
+        <Details
+          className="mt-3 rounded-lg bg-brand-50 px-3"
+          label={`${addedTraits.length} more ${addedTraits.length === 1 ? "trait" : "traits"} in the second file`}
+        >
+          <ul className="mb-2">
+            {addedTraits.map((t) => (
+              <li key={t.title}>
+                {t.title} · {t.rsid}
+              </li>
+            ))}
+          </ul>
+          <p>Open the second file separately to see the evidence for each trait.</p>
+        </Details>
+      )}
+      <Details className="mt-2" label="Search and compare individual markers">
+        <p>
+          First file · {firstCount.toLocaleString()} {firstCount === 1 ? "call" : "calls"}
+        </p>
+        <p>
+          Second file · {summary.secondCount.toLocaleString()} {summary.secondCount === 1 ? "call" : "calls"}
+        </p>
+        <MarkerList api={api} summary={summary} />
+      </Details>
+    </div>
+  );
+}
+
+function MarkerList({ api, summary }: Results) {
+  const { counts } = summary;
   const [filter, setFilter] = useState<ComparisonFilter>({ status: "all", search: "", offset: 0 });
   const [page, setPage] = useState<{ filter: ComparisonFilter; data?: ComparisonPage }>();
   useEffect(() => {
@@ -181,36 +237,8 @@ function ComparisonResults({ api, summary }: Results) {
   const offset = filter.offset;
   return (
     <>
-      <div className="px-5 pb-4 sm:px-6">
-        <p className="text-lg font-semibold text-slate-900">
-          {comparable
-            ? `${counts.same.toLocaleString()} of ${comparable.toLocaleString()} comparable markers agree`
-            : "No comparable markers"}
-        </p>
-        <p className="mt-1 text-xs leading-5 text-slate-500">
-          Repeated markers count once. First only and Second only count supported SNPs with no linked call in the other
-          import. Unresolved markers are excluded from agreement. This comparison cannot verify identity or relatedness.
-        </p>
-        {addedTraits.length > 0 && (
-          <div className="mt-4 rounded-lg bg-brand-50 p-4 text-sm text-brand-700">
-            <h3 className="font-semibold">Additional traits available in the second file</h3>
-            <p className="mt-1 text-xs leading-5">
-              {addedTraits.map((t) => `${t.title} (${t.rsid})`).join(" · ")}. Open it separately in Analyze file to
-              review the evidence for each trait.
-            </p>
-          </div>
-        )}
-        {(warnings.length > 0 || errors > 0) && (
-          <details className="mt-3 text-xs leading-5 text-slate-600">
-            <summary className="cursor-pointer">
-              Second file import notes · {errors.toLocaleString()} parse errors
-            </summary>
-            {warnings.map((warning, i) => (
-              <p key={i}>{warning}</p>
-            ))}
-          </details>
-        )}
-        <div className="mt-5 flex flex-wrap gap-2" aria-label="Filter comparison">
+      <div className="pb-4">
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter comparison">
           {(["all", "different", "same", "first", "second", "unresolved"] as const).map((status) => (
             <button
               type="button"
@@ -269,7 +297,7 @@ function ComparisonResults({ api, summary }: Results) {
       {data?.rows.map((row) => (
         <article
           key={row.head}
-          className="grid grid-cols-2 gap-3 border-t border-slate-100 px-5 py-4 text-xs sm:grid-cols-3 sm:px-6"
+          className="grid grid-cols-2 gap-3 border-t border-slate-100 py-4 text-sm sm:grid-cols-3"
         >
           <div className="col-span-2 sm:col-span-1">
             <h3

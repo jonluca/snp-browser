@@ -1,5 +1,6 @@
 import type { AnnotationEvidence, AnnotationSource } from "../types/annotations";
 import { useState } from "react";
+import { Details } from "./Details";
 import { interpretEvidence } from "../utils/evidenceInterpretation";
 import {
   ANNOTATION_SOURCE_NAMES,
@@ -15,10 +16,10 @@ interface AnnotationDetailsProps {
 }
 
 const MATCH_LABELS: Record<AnnotationEvidence["matchType"], string> = {
-  allele: "Called allele confirmed",
-  locus: "Variant context",
-  gene: "Gene context",
-  unresolved: "Allele match unresolved",
+  allele: "Allele matched",
+  locus: "Location only",
+  gene: "Gene only",
+  unresolved: "Allele match uncertain",
 };
 
 const PRIMARY_FIELDS = new Set([
@@ -121,107 +122,82 @@ function EvidenceCard({ annotation }: { annotation: AnnotationEvidence }) {
       : undefined;
 
   return (
-    <article className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+    <article className="min-w-0 space-y-3 py-4 text-sm leading-6 text-slate-600 [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="tag">{MATCH_LABELS[annotation.matchType]}</span>
-        {annotation.gene && <span className="font-medium break-words text-slate-700">{annotation.gene}</span>}
-        {annotation.assembly && <span>{annotation.assembly}</span>}
-        {locus && <span className="font-mono">{locus}</span>}
-        {annotation.alt && (
-          <span className="min-w-0 max-w-full break-all font-mono">
-            {annotation.ref ? `${annotation.ref} → ${annotation.alt}` : `Allele ${annotation.alt}`}
-          </span>
-        )}
+        <p className="font-medium text-slate-700">{interpretation.headline}</p>
       </div>
-      {annotation.matchReason && (
-        <p className="mt-2 text-xs leading-5 break-words text-slate-500">{annotation.matchReason}</p>
-      )}
-      <h4 className="mt-4 text-sm font-semibold leading-6 break-words text-slate-900">{annotation.title}</h4>
-      {annotation.summary && (
-        <p className="mt-1.5 text-sm leading-6 break-words text-slate-600 [overflow-wrap:anywhere]">
-          {annotation.summary}
-        </p>
-      )}
-
-      <div className="mt-4 rounded-lg border border-brand-100 bg-brand-50/60 p-3.5">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-brand-700">What this tells you</p>
-        <p className="mt-1.5 text-sm font-semibold leading-5 text-slate-900">{interpretation.headline}</p>
-        <p className="mt-1.5 text-xs leading-5 text-slate-600">{interpretation.explanation}</p>
-        <dl className="mt-3 space-y-2 border-t border-brand-100 pt-3 text-xs leading-5">
-          <div>
-            <dt className="font-semibold text-slate-700">Evidence</dt>
-            <dd className="text-slate-600">{interpretation.evidence}</dd>
-          </div>
-          <div>
-            <dt className="font-semibold text-slate-700">Applies to this result?</dt>
-            <dd className="text-slate-600">{interpretation.applicability}</dd>
-          </div>
-        </dl>
-        {interpretation.detail && <p className="mt-2 text-xs leading-5 text-slate-600">{interpretation.detail}</p>}
-        {interpretation.learnMore && (
-          <a
-            href={interpretation.learnMore.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-2 inline-block text-xs leading-5 text-brand-700 underline underline-offset-2"
-          >
-            {interpretation.learnMore.label} ↗
-          </a>
-        )}
+      <div className="max-w-prose">
+        <h4 className="font-semibold text-slate-900">{annotation.title}</h4>
+        {annotation.summary && annotation.summary !== annotation.title && <p className="mt-1">{annotation.summary}</p>}
+        <p className="mt-2">{interpretation.applicability}</p>
       </div>
-
-      {(annotation.reviewStatus || annotation.lastEvaluated || release || releaseDate || upstreamRelease) && (
-        <dl className="mt-4 space-y-1.5 rounded-lg bg-slate-50 px-3 py-2.5 text-xs leading-5">
-          {annotation.reviewStatus && (
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="text-slate-500">Review / evidence status</dt>
-              <dd className="min-w-0 break-words text-slate-700">{annotation.reviewStatus}</dd>
-            </div>
+      <Details label="Interpretation and source data">
+        <div className="max-w-prose space-y-2">
+          <p>{interpretation.explanation}</p>
+          <p className="font-medium text-slate-800">{interpretation.evidence}</p>
+          {interpretation.detail && <p>{interpretation.detail}</p>}
+          {interpretation.learnMore && (
+            <a
+              href={interpretation.learnMore.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block text-brand-700 underline underline-offset-2"
+            >
+              {interpretation.learnMore.label} ↗
+            </a>
           )}
-          {annotation.lastEvaluated && (
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="text-slate-500">Last evaluated</dt>
-              <dd className="text-slate-700">{annotation.lastEvaluated}</dd>
-            </div>
-          )}
-          {upstreamRelease && (
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="text-slate-500">Source release</dt>
-              <dd className="min-w-0 break-words text-slate-700">{upstreamRelease}</dd>
-            </div>
-          )}
-          {release && (
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="text-slate-500">Reference pack</dt>
-              <dd className="min-w-0 break-words text-slate-700">{release}</dd>
-            </div>
-          )}
-          {releaseDate && (
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="text-slate-500">Pack prepared</dt>
-              <dd className="min-w-0 break-words text-slate-700">{releaseDate}</dd>
-            </div>
-          )}
-        </dl>
-      )}
-
-      {primary.length > 0 && (
-        <div className="mt-3">
-          <EvidenceFields entries={primary} />
         </div>
-      )}
-      {secondary.length > 0 && (
-        <details className="mt-3 border-t border-slate-100 pt-3">
-          <summary className="w-fit cursor-pointer rounded-sm text-xs font-medium text-slate-500 hover:text-brand-700">
-            {primary.length ? "More source fields" : "Source fields"} ({secondary.length})
-          </summary>
-          <div className="mt-2">
-            <EvidenceFields entries={secondary} />
-          </div>
-        </details>
-      )}
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          {annotation.gene && <span className="font-medium text-slate-700">{annotation.gene}</span>}
+          {annotation.assembly && <span>{annotation.assembly}</span>}
+          {locus && <span className="font-mono">{locus}</span>}
+          {annotation.alt && (
+            <span className="min-w-0 max-w-full break-all font-mono">
+              {annotation.ref ? `${annotation.ref} → ${annotation.alt}` : `Allele ${annotation.alt}`}
+            </span>
+          )}
+        </div>
+        {annotation.matchReason && <p className="mt-2">{annotation.matchReason}</p>}
+        {(annotation.reviewStatus || annotation.lastEvaluated || release || releaseDate || upstreamRelease) && (
+          <dl className="mt-4 space-y-1.5 rounded-lg bg-slate-50 px-3 py-2.5 text-xs leading-5">
+            {annotation.reviewStatus && (
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-slate-500">Review / evidence status</dt>
+                <dd className="min-w-0 break-words text-slate-700">{annotation.reviewStatus}</dd>
+              </div>
+            )}
+            {annotation.lastEvaluated && (
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-slate-500">Last evaluated</dt>
+                <dd className="text-slate-700">{annotation.lastEvaluated}</dd>
+              </div>
+            )}
+            {upstreamRelease && (
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-slate-500">Source release</dt>
+                <dd className="min-w-0 break-words text-slate-700">{upstreamRelease}</dd>
+              </div>
+            )}
+            {release && (
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-slate-500">Reference pack</dt>
+                <dd className="min-w-0 break-words text-slate-700">{release}</dd>
+              </div>
+            )}
+            {releaseDate && (
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-slate-500">Pack prepared</dt>
+                <dd className="min-w-0 break-words text-slate-700">{releaseDate}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+
+        {entries.length > 0 && <EvidenceFields entries={[...primary, ...secondary]} />}
+      </Details>
       {(sourceUrl || citations.size > 0) && (
-        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-slate-100 pt-3 text-xs leading-5">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
           {sourceUrl && (
             <a
               href={sourceUrl}
@@ -252,16 +228,10 @@ function EvidenceCard({ annotation }: { annotation: AnnotationEvidence }) {
 function EvidenceGroup({ source, records }: { source: AnnotationSource; records: AnnotationEvidence[] }) {
   const [visible, setVisible] = useState(5);
   return (
-    <section aria-label={`${ANNOTATION_SOURCE_NAMES[source]} evidence`}>
-      <div className="mb-3">
-        <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
-          {ANNOTATION_SOURCE_NAMES[source]}
-          <span className="font-normal tabular-nums text-slate-400">
-            {records.length.toLocaleString()} {records.length === 1 ? "record" : "records"}
-          </span>
-        </h3>
-      </div>
-      <div className="space-y-3">
+    <Details
+      label={`${ANNOTATION_SOURCE_NAMES[source]} · ${records.length.toLocaleString()} ${records.length === 1 ? "record" : "records"}`}
+    >
+      <div className="divide-y divide-slate-200">
         {records.slice(0, visible).map((annotation) => (
           <EvidenceCard key={annotation.id} annotation={annotation} />
         ))}
@@ -276,7 +246,7 @@ function EvidenceGroup({ source, records }: { source: AnnotationSource; records:
           </button>
         </div>
       )}
-    </section>
+    </Details>
   );
 }
 
@@ -284,7 +254,7 @@ export function AnnotationDetails({ annotations, loading = false, error }: Annot
   if (loading)
     return (
       <p role="status" className="py-5 text-sm text-slate-500">
-        Looking up downloaded references…
+        Loading sources…
       </p>
     );
   if (error)
@@ -297,19 +267,15 @@ export function AnnotationDetails({ annotations, loading = false, error }: Annot
       </p>
     );
   if (annotations.length === 0)
-    return (
-      <p className="py-5 text-sm leading-6 text-slate-500">
-        No additional records for this variant in the enabled reference packs. Coverage varies by source.
-      </p>
-    );
+    return <p className="py-5 text-sm leading-6 text-slate-500">No additional records in the enabled sources.</p>;
 
   return (
-    <div className="mt-6 min-w-0 space-y-7 border-t border-slate-100 pt-6" aria-label="Additional reference evidence">
+    <section className="min-w-0" aria-label="Additional reference evidence">
       {ANNOTATION_SOURCE_ORDER.map((source) => {
         const records = annotations.filter((annotation) => annotation.source === source);
         if (records.length === 0) return null;
         return <EvidenceGroup key={`${source}:${records[0].id}`} source={source} records={records} />;
       })}
-    </div>
+    </section>
   );
 }

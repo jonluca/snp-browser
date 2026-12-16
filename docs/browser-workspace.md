@@ -6,18 +6,22 @@ All personal DNA parsing, reference matching, trait suggestions, browsing, and C
 
 Choose **Try sample** on the start page. The sample is a fictional GRCh37 export with deliberately chosen genotypes. It uses real public marker locations, including sites in the [AADR panel](aadr.md). Its allele pairs were chosen for demonstrations independently of the reference individuals. The sample is processed through the same importer and matching code as a local file. It is unsuitable for estimating typical carrier frequencies or testing the accuracy of predictions.
 
-- In **Explore DNA**, choose **Research topics**, open **Coffee**, and turn on **Only IDs in my file** to find `rs1260326`. Expand the marker to see the study design and sample.
-- Open **Chromosomes**, select a region and filter to **With matches**. Opening a result takes you to its exact reference entry. See the [map guide](chromosomes.md) for details.
-- In **Compare files**, choose **Compare with second demo**. The second synthetic export changes one genotype, omits one marker and adds two others. Open the same view with a personal file to [compare two exports locally](compare-files.md). Clearing the comparison removes the second file. Starting over clears both files.
-- Use **Data sources → Included with the app** for shortcuts to the research panels. On a phone the **Explore** selector switches between panels.
+- In **Explore**, choose **Research topics**, open **Coffee**, and look for `rs1260326`. Expand the marker to see the study design and sample.
+- Open **Tools → Chromosomes**, select a region and filter to **With matches**. Opening a result takes you to its exact reference entry. See the [map guide](chromosomes.md) for details.
+- In **Tools → Compare files**, choose **Compare with second demo**. The second synthetic export changes one genotype, omits one marker and adds two others. Open the same view with a personal file to [compare two exports locally](compare-files.md). Clearing the comparison removes the second file. Starting over clears both files.
+- Use **Data sources → Included with the app** for shortcuts to the research panels. The **Explore** menu switches between panels on desktop and mobile.
 
-## About you
+## Overview
 
-The default panel presents [11 everyday traits](trait-markers.md). It covers lactose digestion, earwax type, eye pigmentation, bitter taste, freckling, alcohol flushing, floral scent sensitivity, asparagus odor detection, cilantro taste, hair thickness and hair shape. Each card includes the observed marker, primary research, population context, allele mapping, and limitations. Suggestions become available after parsing while reference matching continues.
+The default panel presents [11 everyday traits](trait-markers.md). It covers lactose digestion, earwax type, eye pigmentation, bitter taste, freckling, alcohol flushing, floral scent sensitivity, asparagus odor detection, cilantro taste, hair thickness and hair shape. Open a row to see the explanation and genotype. Expand **Evidence and limitations** for the studies, populations and allele mapping. **Traits without estimates** groups the missing, conflicting and unresolved markers. Suggestions become available after parsing while reference matching continues.
 
 The rules require a known genome build, matching chromosome/position, explicit strand orientation, and compatible alleles. Missing markers, unresolved orientation, no-calls, and conflicting duplicates do not produce a guess. These are single-marker associations, not ancestry estimates, diagnoses, or personal risk scores. Rule versions and evidence travel with the local CSV export.
 
-## Explore DNA
+**Family lines** shows direct paternal and maternal estimates when the file supports them. Open either line to inspect the markers. The trait and family line exports include all results, even when rows are closed.
+
+**Matches** lists reference records. Choose a variant for the summary and open its evidence or source notes for more detail. Under **Tools**, choose **Imported calls** to search individual file entries or **Source report** for an imported report. A report without genotype data opens directly.
+
+## Explore
 
 These views use fixed public extracts that ship with the application. Each panel explains its inclusion criteria. A missing entry can mean the file lacked a marker, the panel omitted it, or the available data could not establish its identity.
 

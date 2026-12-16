@@ -1,4 +1,6 @@
-import { ChevronDown, CircleDotDashed, Dna, Download } from "lucide-react";
+import { ResultRow } from "./ResultRow";
+import { Details } from "./Details";
+import { CircleDotDashed, Dna, Download } from "lucide-react";
 import { HAPLOGROUP_SOURCES } from "../data/haplogroupMarkers";
 import type { HaplogroupAnalysis, HaplogroupResult } from "../types/haplogroups";
 import { downloadCsvFile } from "../utils/csvExport";
@@ -12,42 +14,22 @@ const STATUS_LABELS = {
 
 function HaplogroupCard({ result, panelVersion }: { result: HaplogroupResult; panelVersion: string }) {
   const paternal = result.lineage === "Y";
-  const title = paternal ? "Y-DNA haplogroup" : "mtDNA haplogroup";
-
+  const estimate =
+    result.status === "predicted"
+      ? result.haplogroup && `Possible group ${result.haplogroup}`
+      : STATUS_LABELS[result.status];
   return (
-    <article className="surface-panel flex min-w-0 flex-col">
-      <div className="flex-1 p-5">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700">
-            {paternal ? (
-              <Dna className="size-5" aria-hidden="true" />
-            ) : (
-              <CircleDotDashed className="size-5" aria-hidden="true" />
-            )}
-          </span>
-          <div>
-            <h3 className="text-[15px] font-semibold leading-5 tracking-tight text-slate-950">{title}</h3>
-            <p className="mt-1 text-xs text-slate-500">Direct {paternal ? "paternal" : "maternal"} line</p>
-          </div>
-        </div>
-        <p className="mt-5 text-lg font-semibold leading-6 tracking-tight text-slate-950">
-          {result.status === "predicted" ? (result.haplogroup ?? "No estimate") : STATUS_LABELS[result.status]}
-        </p>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">{result.reason}</p>
-      </div>
-      <details className="group mx-5 border-t border-slate-200 text-[13px] leading-5 open:pb-5">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-3 font-medium text-brand-700 hover:text-brand-600 [&::-webkit-details-marker]:hidden">
-          <span>
-            Evidence & limitations<span className="sr-only"> for {title}</span>
-          </span>
-          <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
-        </summary>
-        <p className="text-slate-600">
-          This file has interpretable calls for{" "}
-          <span className="font-medium text-slate-800">
-            {result.observedMarkers} of {result.totalMarkers} panel markers
-          </span>
-          . This count measures coverage. It does not indicate confidence in a result.
+    <ResultRow
+      title={paternal ? "Paternal line" : "Maternal line"}
+      icon={paternal ? Dna : CircleDotDashed}
+      result={estimate || "No estimate"}
+    >
+      <p className="font-medium text-slate-900">{paternal ? "Y-DNA" : "mtDNA"} haplogroup</p>
+      <p>{result.reason}</p>
+      <Details label="Markers and sources">
+        <p>
+          The file covers {result.observedMarkers} of {result.totalMarkers} markers. Coverage alone can’t tell us how
+          reliable the estimate is.
         </p>
         {result.supportingMarkers.length ? (
           <div className="mt-3">
@@ -95,32 +77,30 @@ function HaplogroupCard({ result, panelVersion }: { result: HaplogroupResult; pa
             </a>
           ))}
         </div>
-      </details>
-    </article>
+      </Details>
+    </ResultRow>
   );
 }
 
 export function HaplogroupSummary({ analysis }: { analysis: HaplogroupAnalysis }) {
   return (
-    <section aria-label="Your haplogroups" className="mt-8 min-w-0">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-950">Haplogroups</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            A small set of markers can help estimate two direct family lines. These cover only part of your ancestry.
-            DNA chip files may have too few markers for an estimate.
-          </p>
+    <section aria-label="Family lines" className="surface-panel min-w-0">
+      <div className="px-4 pt-4 pb-3 sm:px-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold tracking-tight text-slate-950">Family lines</h2>
+          <button
+            type="button"
+            className="export-link"
+            aria-label="Export haplogroups"
+            onClick={() => downloadCsvFile("haplogroups.csv", buildHaplogroupCsv(analysis))}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Export
+          </button>
         </div>
-        <button
-          type="button"
-          className="secondary-button inline-flex items-center gap-2"
-          onClick={() => downloadCsvFile("haplogroups.csv", buildHaplogroupCsv(analysis))}
-        >
-          <Download className="size-4" aria-hidden="true" />
-          Export haplogroups
-        </button>
+        <p className="mt-1 text-sm leading-6 text-slate-600">These two lines trace a small part of your ancestry.</p>
       </div>
-      <div className="grid gap-4 has-[details[open]]:items-start sm:grid-cols-2">
+      <div className="divide-y divide-slate-100 border-t border-slate-100">
         {analysis.results.map((result) => (
           <HaplogroupCard key={result.lineage} result={result} panelVersion={analysis.panelVersion} />
         ))}

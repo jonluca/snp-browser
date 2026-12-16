@@ -1,8 +1,8 @@
 # Comparing two exports
 
-Open one DNA export, switch to **Compare files**, and select a second export from the same person. You can also start with the synthetic sample and choose **Compare with second demo**. The second file runs through the ordinary importer, including ZIP detection, VCF quality filters and single-sample checks. A report without genotype calls cannot be compared.
+Open one DNA export, switch to **Tools → Compare files**, and select a second export from the same person. You can also start with the synthetic sample and choose **Compare with second demo**. The second file runs through the ordinary importer, including ZIP detection, VCF quality filters and single-sample checks. A report without genotype calls cannot be compared.
 
-The five filters partition the retained marker groups.
+Open **Search and compare individual markers** to filter the results into five groups.
 
 - **Agree** and **Disagree** include single-base calls on the same declared build, chromosome and position. Both strands must be known. The browser complements minus-strand bases and ignores allele order, including phase. A haploid call cannot be compared with a diploid call.
 - **First only** and **Second only** count supported SNPs with no linked call in the other import. An omitted or filtered marker does not establish a reference genotype. Exports on different builds can contain the same biological site under different names and positions.

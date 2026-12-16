@@ -1,6 +1,6 @@
 # Everyday trait markers
 
-The **About you** cards use public research on individual markers. The analysis runs in the browser during import and needs no additional reference downloads. The expanded panel includes the original six traits (lactose digestion, earwax, eye pigmentation, PTC bitterness, freckling and alcohol flushing) and the markers below.
+The **Overview** rows use public research on individual markers. The analysis runs in the browser during import and needs no additional reference downloads. The expanded panel includes the original six traits (lactose digestion, earwax, eye pigmentation, PTC bitterness, freckling and alcohol flushing) and the markers below.
 
 ## Marker review for release 2026-12-16.1
 

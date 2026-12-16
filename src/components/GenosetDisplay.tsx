@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Download, ExternalLink, MousePointerClick, Search, SearchX } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 import { Virtuoso } from "react-virtuoso";
 import type { MatchedGenoset } from "../types/snp";
 import { buildCsv, downloadCsvFile, type CsvColumn } from "../utils/csvExport";
 import { plainWikiText } from "../utils/variantPresentation";
+import { Details } from "./Details";
 import { WikiContent } from "./WikiContent";
 
 interface GenosetDisplayProps {
@@ -16,6 +18,11 @@ function genosetSummary(genoset: MatchedGenoset): string {
   if (summary) return summary;
   const text = plainWikiText(genoset.genoset.content);
   return text.length > 260 ? `${text.slice(0, 260).replace(/\s+\S*$/, "")}…` : text;
+}
+
+function genotypeCount({ matchedGenotypes }: MatchedGenoset) {
+  const count = matchedGenotypes.length;
+  return `${count.toLocaleString()} ${count === 1 ? "genotype" : "genotypes"} from your file`;
 }
 
 const GENOSET_EXPORT_COLUMNS: CsvColumn<MatchedGenoset>[] = [
@@ -81,52 +88,37 @@ export function GenosetDisplay({ genosets }: GenosetDisplayProps) {
 
   const itemContent = (index: number) => {
     const genoset = filteredGenosets[index];
-    const isSelected = selectedGenoset?.genoset.id === genoset.genoset.id;
-
+    const summary = genosetSummary(genoset);
     return (
       <button
         type="button"
-        aria-pressed={isSelected}
-        aria-label={`View related genoset ${genoset.genoset.id.toUpperCase()}`}
+        aria-pressed={selectedId === genoset.genoset.id}
         className="variant-row"
         onClick={() => setSelectedId(genoset.genoset.id)}
       >
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-mono text-sm font-semibold text-slate-900">{genoset.genoset.id}</span>
-          <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-500">
-            Related page
+        <span className="flex items-center gap-3">
+          <span className="line-clamp-2 text-sm font-semibold leading-5 text-slate-900 [overflow-wrap:anywhere]">
+            {summary || genoset.genoset.id}
           </span>
-        </div>
-        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">
-          {genosetSummary(genoset) || "Explore the genotype combination described in this SNPedia page."}
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-slate-500">
-          {genoset.parsedData.magnitude !== undefined && (
-            <span>
-              SNPedia interest <span className="text-slate-800">{genoset.parsedData.magnitude}</span>
-            </span>
-          )}
-          <span>
-            {genoset.matchedGenotypes.length} referenced genotype{genoset.matchedGenotypes.length !== 1 ? "s" : ""}
-          </span>
-          <span className="ml-auto text-brand-700" aria-hidden="true">
-            →
-          </span>
-        </div>
+          <ArrowRight aria-hidden="true" className="ml-auto size-3.5 shrink-0 text-brand-600" />
+        </span>
+        <span className="mt-1.5 flex flex-wrap gap-x-3 text-xs leading-5 text-slate-600">
+          {summary && <span className="font-mono">{genoset.genoset.id}</span>}
+          <span>{genotypeCount(genoset)}</span>
+        </span>
       </button>
     );
   };
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className={twMerge("surface-panel p-5 sm:p-6", selectedGenoset && "hidden lg:block")}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <p className="section-label mb-2">Explore the connections</p>
-            <h2 className="text-2xl font-semibold tracking-tight text-slate-950">Related genosets</h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-500">
-              These pages reference one or more of your genotypes. Full genoset conditions have not been evaluated, so
-              these associations do not confirm a trait.
+      <div className={twMerge("space-y-4", selectedGenoset && "hidden lg:block")}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Variant combinations</h2>
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              These SNPedia pages mention variants in your file.{" "}
+              {!selectedGenoset && "We haven’t checked the full combinations, so these pages can’t confirm a trait."}
             </p>
           </div>
           <button
@@ -135,57 +127,41 @@ export function GenosetDisplay({ genosets }: GenosetDisplayProps) {
               downloadCsvFile("snp-related-genosets.csv", buildCsv(filteredGenosets, GENOSET_EXPORT_COLUMNS))
             }
             disabled={filteredGenosets.length === 0}
-            className="secondary-button"
+            title="Export CSV"
+            className="secondary-button inline-flex shrink-0 items-center justify-center gap-2 max-sm:size-10 max-sm:p-0"
           >
-            Export CSV{" "}
-            <span aria-hidden="true" className="ml-1">
-              ↓
-            </span>
+            <Download className="size-4" aria-hidden="true" />
+            <span className="max-sm:sr-only">Export CSV</span>
           </button>
         </div>
-        <div className="mt-5">
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative flex-1">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                aria-hidden="true"
-                className="pointer-events-none absolute top-3 left-3.5 size-5 text-slate-400"
-              >
-                <circle cx="10.5" cy="10.5" r="6.5" />
-                <path d="m16 16 4 4" />
-              </svg>
-              <input
-                ref={searchRef}
-                type="search"
-                aria-label="Search related genosets"
-                placeholder="Search a genoset, variant, or keyword"
-                value={searchTerm}
-                onChange={(event) => {
-                  setSearchTerm(event.target.value);
-                  setSelectedId(null);
-                }}
-                className="field-control pl-11"
-              />
-            </div>
-            <select
-              aria-label="Sort related genosets"
-              value={sortMode}
-              onChange={(event) => setSortMode(event.target.value)}
-              className="field-control sm:w-52"
-            >
-              <option value="magnitude">SNPedia interest: high first</option>
-              <option value="id">Genoset ID</option>
-            </select>
+        <div className="surface-panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3.5 size-5 text-slate-400" />
+            <input
+              ref={searchRef}
+              type="search"
+              aria-label="Search variant combinations"
+              placeholder="Search by keyword or ID"
+              value={searchTerm}
+              onChange={(event) => {
+                setSearchTerm(event.target.value);
+                setSelectedId(null);
+              }}
+              className="field-control pl-11"
+            />
           </div>
-          <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-2 text-xs leading-5 text-slate-500">
-            <p>SNPedia interest ranks pages by editorial magnitude. It does not measure your health risk.</p>
-            <p className="tabular-nums" aria-live="polite">
-              {filteredGenosets.length.toLocaleString()} of {genosets.length.toLocaleString()} related pages
-            </p>
-          </div>
+          <select
+            aria-label="Sort variant combinations"
+            value={sortMode}
+            onChange={(event) => setSortMode(event.target.value)}
+            className="field-control sm:w-52"
+          >
+            <option value="magnitude">SNPedia interest ↓</option>
+            <option value="id">Genoset ID</option>
+          </select>
+          <p className="text-xs tabular-nums text-slate-600" aria-live="polite">
+            {filteredGenosets.length.toLocaleString()} of {genosets.length.toLocaleString()} pages
+          </p>
         </div>
       </div>
 
@@ -204,13 +180,11 @@ export function GenosetDisplay({ genosets }: GenosetDisplayProps) {
                 aria-hidden="true"
                 className="mb-4 grid size-12 place-items-center rounded-2xl bg-slate-50 text-xl text-slate-400"
               >
-                ⌕
+                <SearchX className="size-5" />
               </span>
-              <h3 className="font-semibold text-slate-800">No related genosets found</h3>
+              <h3 className="font-semibold text-slate-800">No combinations found</h3>
               <p className="mt-2 max-w-64 text-sm leading-relaxed text-slate-500">
-                {searchTerm.trim()
-                  ? "Try a different keyword, variant ID, or genoset ID."
-                  : "No genoset pages reference the genotypes matched in this file."}
+                {searchTerm.trim() ? "Try another keyword or ID." : "No pages mention the genotypes in your file."}
               </p>
               {searchTerm.trim() && (
                 <button
@@ -234,7 +208,7 @@ export function GenosetDisplay({ genosets }: GenosetDisplayProps) {
           className={twMerge("workspace-detail p-5 sm:p-7", !selectedGenoset && "hidden lg:block")}
         >
           {selectedGenoset ? (
-            <article>
+            <article key={selectedGenoset.genoset.id}>
               <button
                 type="button"
                 onClick={() => {
@@ -243,97 +217,74 @@ export function GenosetDisplay({ genosets }: GenosetDisplayProps) {
                 }}
                 className="detail-back"
               >
-                ← Back to results
+                <ArrowLeft className="size-4" aria-hidden="true" /> Back to results
               </button>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="section-label mb-2">Related genoset</p>
-                  <h3
-                    ref={detailRef}
-                    tabIndex={-1}
-                    className="font-mono text-2xl font-semibold tracking-tight text-slate-950 outline-none"
-                  >
-                    {selectedGenoset.genoset.id}
-                  </h3>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3
+                  ref={detailRef}
+                  tabIndex={-1}
+                  className="font-mono text-2xl font-semibold tracking-tight text-slate-950 outline-none [overflow-wrap:anywhere]"
+                >
+                  {selectedGenoset.genoset.id}
+                </h3>
                 <a
-                  href={`https://www.snpedia.com/index.php/${selectedGenoset.genoset.id}`}
+                  href={`https://www.snpedia.com/index.php/${encodeURIComponent(selectedGenoset.genoset.id)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-1 text-xs font-medium text-brand-700 hover:underline"
+                  className="inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-700 hover:underline"
                 >
-                  Open SNPedia <span aria-hidden="true">↗</span>
+                  Open SNPedia <ExternalLink className="size-3.5" aria-hidden="true" />
                 </a>
               </div>
-              <section
-                className="mt-5 rounded-xl border border-brand-100 bg-brand-50/60 p-4"
-                aria-label="Genoset applicability"
-              >
-                <h4 className="text-sm font-semibold text-slate-900">Applicability not established</h4>
-                <p className="mt-2 text-sm leading-6 text-slate-700">
-                  This page references {selectedGenoset.matchedGenotypes.length} matched genotype
-                  {selectedGenoset.matchedGenotypes.length !== 1 ? "s" : ""}. Its full combination of conditions has not
-                  been checked.
-                </p>
-                <p className="mt-2 text-xs leading-5 text-slate-600">
-                  Use the references below to explore the connection, then review every condition in the source. A high
-                  interest score does not establish that this genoset applies to you.
-                </p>
-              </section>
-              <p className="section-label mt-6">Reported association</p>
-              <p className="mt-2 text-lg leading-relaxed text-slate-800">
-                {genosetSummary(selectedGenoset) || "No summary is available. Review the genoset research below."}
+              <p className="my-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">
+                We haven’t checked the full combination. This page can’t confirm a trait.
               </p>
-              <dl className="my-6 grid gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-2">
-                <div className="bg-white p-3.5">
-                  <dt className="text-[11px] font-medium text-slate-500">SNPedia interest · magnitude</dt>
-                  <dd className="mt-1 text-sm font-semibold text-slate-800">
-                    {selectedGenoset.parsedData.magnitude ?? "Not rated"}
-                    <p className="mt-2 text-xs font-normal leading-5 text-slate-500">
-                      Higher scores indicate greater editorial interest. They do not measure the chance of a trait or
-                      the strength of the evidence.
-                    </p>
-                  </dd>
-                </div>
-                <div className="bg-white p-3.5">
-                  <dt className="text-[11px] font-medium text-slate-500">SNPedia association · repute</dt>
-                  <dd className="mt-1 text-sm font-semibold text-slate-800">
-                    {plainWikiText(selectedGenoset.parsedData.repute ?? "") || "Not listed"}
-                    <p className="mt-2 text-xs font-normal leading-5 text-slate-500">
-                      “Good” and “bad” reflect the source’s view of an effect, not a medical verdict. An unset label can
-                      mean mixed effects, a neutral trait, or insufficient review.
-                    </p>
-                  </dd>
-                </div>
-              </dl>
-              <section className="border-t border-slate-200 pt-5">
-                <h4 className="text-sm font-semibold text-slate-900">Your genotypes referenced on this page</h4>
-                <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                  These references connect this page to your file; they do not establish that you meet all of its
-                  conditions.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2">
+              <p className="mb-5 text-base leading-relaxed text-slate-800 [overflow-wrap:anywhere]">
+                {genosetSummary(selectedGenoset) || "SNPedia has no summary for this combination."}
+              </p>
+              <Details label={genotypeCount(selectedGenoset)}>
+                <div className="flex flex-wrap gap-2">
                   {selectedGenoset.matchedGenotypes.map((match) => (
                     <a
-                      key={match.rsid}
+                      key={match.genotypeData?.id ?? match.rsid}
                       href={`https://www.snpedia.com/index.php/${encodeURIComponent(match.genotypeData?.id ?? match.rsid)}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-2 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-xs text-brand-700 hover:bg-brand-100"
+                      className="flex min-w-0 items-center gap-2 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-brand-700 hover:bg-brand-100 [overflow-wrap:anywhere]"
                     >
                       <span className="font-mono font-medium">{match.rsid}</span>
                       <span className="font-semibold">{match.genotype.toUpperCase()}</span>
-                      <span aria-hidden="true">↗</span>
+                      <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
                     </a>
                   ))}
                 </div>
-              </section>
+              </Details>
               {selectedGenoset.genoset.content && (
-                <section className="mt-6 border-t border-slate-200 pt-5">
-                  <h4 className="mb-4 text-sm font-semibold text-slate-900">Genoset research & conditions</h4>
+                <Details label="Research and required conditions">
                   <WikiContent content={selectedGenoset.genoset.content} hideSummary />
-                </section>
+                </Details>
               )}
+              <Details label="SNPedia ratings">
+                <dl className="space-y-4 text-sm leading-6 text-slate-600">
+                  <div>
+                    <dt className="font-semibold text-slate-900">
+                      Interest (magnitude) · {selectedGenoset.parsedData.magnitude ?? "Not rated"}
+                    </dt>
+                    <dd>
+                      Higher scores reflect greater editorial interest. They don’t measure risk or evidence strength.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-900">
+                      Association (repute) · {plainWikiText(selectedGenoset.parsedData.repute ?? "") || "Not listed"}
+                    </dt>
+                    <dd>
+                      “Good” and “bad” reflect SNPedia’s view of the effect. A missing label can mean mixed effects, a
+                      neutral trait or limited review.
+                    </dd>
+                  </div>
+                </dl>
+              </Details>
             </article>
           ) : (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
@@ -341,11 +292,11 @@ export function GenosetDisplay({ genosets }: GenosetDisplayProps) {
                 aria-hidden="true"
                 className="mb-5 grid size-14 place-items-center rounded-2xl border border-brand-100 bg-brand-50 text-2xl text-brand-600"
               >
-                ↗
+                <MousePointerClick />
               </div>
-              <h3 className="text-xl font-semibold tracking-tight text-slate-800">Explore a genotype combination</h3>
-              <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-500">
-                Choose a related page to see its research and the genotypes that connect it to your file.
+              <h3 className="text-xl font-semibold tracking-tight text-slate-800">Select a combination</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                See which variants link your file to a SNPedia page.
               </p>
             </div>
           )}

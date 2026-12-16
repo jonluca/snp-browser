@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { Virtuoso } from "react-virtuoso";
 import type { UserGenotype } from "../types/snp";
 import { variantLabel } from "../utils/matchIdentity";
+import { Details } from "./Details";
 
 export function ImportedCallsView({ calls }: { calls: UserGenotype[] }) {
   const [query, setQuery] = useState("");
@@ -24,17 +25,22 @@ export function ImportedCallsView({ calls }: { calls: UserGenotype[] }) {
 
   return (
     <section aria-label="Imported genotype calls">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Imported calls</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">
-            Every retained call, including variants without a reference match.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Imported calls</h2>
         <p role="status" className="text-sm font-medium text-slate-600 tabular-nums">
-          {filtered.length.toLocaleString()} of {calls.length.toLocaleString()} calls
+          {(search || sequenceOnly) && `${filtered.length.toLocaleString()} of `}
+          {calls.length.toLocaleString()} {calls.length === 1 ? "call" : "calls"}
         </p>
       </div>
+      <Details label="How to read a call" className="mt-1 mb-2">
+        <p>
+          Each row shows one DNA location, even when no reference matches. The genotype shows which DNA letters the test
+          reported there. The genome build tells you which version of the map the position uses.
+        </p>
+        <p className="mt-2">
+          REF is the reference sequence. ALT lists any different sequences reported at that position.
+        </p>
+      </Details>
       <div className="surface-panel overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-slate-200 p-4 md:flex-row md:items-center md:justify-between md:gap-6">
           <div className="relative flex-1">
@@ -62,7 +68,7 @@ export function ImportedCallsView({ calls }: { calls: UserGenotype[] }) {
               checked={sequenceOnly}
               onChange={(event) => setSequenceOnly(event.target.checked)}
             />
-            Insertions, deletions, and multi-base calls
+            Only insertions, deletions and multi-base calls
           </label>
         </div>
         {filtered.length ? (
@@ -81,7 +87,7 @@ export function ImportedCallsView({ calls }: { calls: UserGenotype[] }) {
               style={{ height: "clamp(340px, calc(100dvh - 505px), 780px)" }}
               data={filtered}
               itemContent={(_, call) => (
-                <article className="call-row grid text-[13px] text-slate-700 tabular-nums">
+                <article className="call-row grid text-sm text-slate-700 tabular-nums">
                   <h3 title={call.rsid} className="break-all font-mono text-sm font-semibold text-slate-900">
                     {variantLabel(call)}
                   </h3>

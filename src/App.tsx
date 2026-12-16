@@ -290,7 +290,7 @@ function App() {
           <nav aria-label="Workspace view" className="workspace-nav">
             {(
               [
-                ["upload", Upload, hasResults ? (isSample ? "Sample analysis" : "Your analysis") : "Analyze file"],
+                ["upload", Upload, hasResults ? "Analysis" : "Analyze file"],
                 ["browse", BookOpen, "Browse variants"],
                 ["references", Database, "Data sources"],
               ] as const
@@ -336,7 +336,7 @@ function App() {
 
       <main
         id="main-content"
-        className={twMerge("mx-auto max-w-[1272px] px-4 pb-8 sm:px-7 lg:px-9", !isLandingView && "pt-6 sm:pt-9")}
+        className={twMerge("mx-auto max-w-[1272px] px-4 pb-8 sm:px-7 lg:px-9", !isLandingView && "pt-5 sm:pt-7")}
       >
         {hasError && (
           <div
@@ -442,13 +442,13 @@ function App() {
             packs={references.packs}
             matching
             onReferences={() => setMode("references")}
-            onMatches={() => selectView("matches")}
+            onSelect={selectView}
           />
         )}
 
         {mode === "upload" && hasResults && !isProcessing && (
           <>
-            <div className="mb-4 flex items-center gap-3 sm:mb-5 sm:gap-4">
+            <div className="mb-2 flex items-center gap-3 sm:mb-3 sm:gap-4">
               <div className="hidden size-12 shrink-0 place-items-center rounded-xl border border-brand-100 bg-brand-50 text-brand-600 sm:grid">
                 {isSample ? <FlaskConical aria-hidden="true" /> : <FileText aria-hidden="true" />}
               </div>
@@ -457,7 +457,7 @@ function App() {
                   className="truncate text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl"
                   title={fileName ?? undefined}
                 >
-                  {isSample ? "Sample analysis" : (fileName ?? "DNA analysis")}
+                  {isSample ? "Sample results" : (fileName ?? "DNA analysis")}
                 </h1>
                 {parseResult && (
                   <p className="mt-1 text-[13px] text-slate-500">
@@ -480,7 +480,7 @@ function App() {
                 className="secondary-button inline-flex shrink-0 items-center gap-2"
               >
                 <FilePlus2 aria-hidden="true" className="size-4" />
-                <span className="hidden sm:inline">{isSample ? "Analyze your file" : "Analyze another file"}</span>
+                <span className="hidden sm:inline">{isSample ? "Use your file" : "New file"}</span>
                 <span className="sm:hidden">New file</span>
               </button>
             </div>
@@ -495,18 +495,11 @@ function App() {
               </details>
             ) : null}
             {parseResult && parseResult.genotypes.length > 0 && (
-              <AnalysisNavigation
-                isSample={isSample}
-                hasReport={Boolean(parseResult.report)}
-                view={resultView}
-                onSelect={selectView}
-              />
+              <AnalysisNavigation hasReport={Boolean(parseResult.report)} view={resultView} onSelect={selectView} />
             )}
             {parseResult && parseResult.genotypes.length > 0 && analyzedReferenceRevision !== references.revision && (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3">
-                <p className="text-sm text-brand-800">
-                  Your enabled reference datasets have changed. Update this analysis to include them.
-                </p>
+                <p className="text-sm text-brand-800">Update your results to use the new sources.</p>
                 <button
                   type="button"
                   className="secondary-button"
@@ -537,7 +530,7 @@ function App() {
                 haplogroups={parseResult.haplogroups}
                 packs={references.packs}
                 onReferences={() => setMode("references")}
-                onMatches={() => selectView("matches")}
+                onSelect={selectView}
               />
             )}
             {resultView === "matches" && (

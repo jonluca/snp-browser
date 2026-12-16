@@ -30,9 +30,10 @@ Choose **Try sample** to explore a fictional set of calls without providing a fi
 
 ## Features
 
-- **Explore DNA** includes four [GWAS topics](docs/research-topics.md), three [marker combinations](docs/marker-combinations.md), [allele rarity](docs/rarity.md), [1000 Genomes population frequencies and linkage](docs/populations.md), [GTEx and eQTL Catalogue associations](docs/expression.md), [ancient DNA](docs/ancient-dna.md), and [changes across three ClinVar releases](docs/clinvar-history.md). The built-in panels cover selected public records and work offline once the app is saved.
-- **[Chromosomes](docs/chromosomes.md)** maps imported calls and matched evidence by genome build. Zoom to a region and open the corresponding reference record.
-- **[Compare files](docs/compare-files.md)** shows where two exports from the same person agree, disagree, or add new coverage. Try the second synthetic export to explore the comparison.
+- **Overview** shows short estimates for everyday traits and direct family lines. Open a row for its explanation, then expand the evidence to see the sources and limitations.
+- **Explore** includes four [GWAS topics](docs/research-topics.md), three [marker combinations](docs/marker-combinations.md), [allele rarity](docs/rarity.md), [1000 Genomes population frequencies and linkage](docs/populations.md), [GTEx and eQTL Catalogue associations](docs/expression.md), [ancient DNA](docs/ancient-dna.md), and [changes across three ClinVar releases](docs/clinvar-history.md). The built-in panels cover selected public records and work offline once the app is saved.
+- **Tools → [Chromosomes](docs/chromosomes.md)** maps imported calls and matched evidence by genome build. Zoom to a region and open the corresponding reference record.
+- **Tools → [Compare files](docs/compare-files.md)** shows where two exports from the same person agree, disagree, or add new coverage. Try the second synthetic export to explore the comparison.
 
 - **Multi-Format Support**: Automatically detects and parses DNA data from multiple providers
   - 23andMe (TXT, CSV)
@@ -45,8 +46,8 @@ Choose **Try sample** to explore a fictional set of calls without providing a fi
   - Promethease HTML reports with embedded personal genotype data
   - PDF reports, displayed as searchable source text without inferring raw genotype calls
   - ZIP archives containing a supported data file or report
-- **Haplogroups**: Simple Y-DNA and mitochondrial haplogroup estimates in **About you**, with a separate CSV export. A bundled, limited marker panel runs locally without reference downloads. Sparse or conflicting data remains inconclusive; these are broad lineage estimates, not a full haplogroup-tree classification. See [panel coverage, sources, and limitations](docs/haplogroups.md).
-- **Imported calls**: Browse all retained calls, including variants without annotations, and filter insertions, deletions, and multi-base calls
+- **Haplogroups**: Simple Y-DNA and mitochondrial haplogroup estimates in **Overview → Family lines**, with a separate CSV export. A bundled, limited marker panel runs locally without reference downloads. Sparse or conflicting data remains inconclusive; these are broad lineage estimates, not a full haplogroup-tree classification. See [panel coverage, sources, and limitations](docs/haplogroups.md).
+- **Tools → Imported calls** shows all retained calls, including variants without annotations. You can filter for insertions, deletions and multi-base calls.
 - **Source reports**: Search and page through locally extracted PDF or Promethease text. Imported HTML scripts never run
 - **Automatic Format Detection**: Smart detection system identifies file format with confidence scoring
 - **Client-side SQLite**: Process genomic data entirely in the browser using sql.js
@@ -66,7 +67,7 @@ Promethease imports only explicit personal calls from the report's embedded data
 
 ## Reading the results
 
-Within **Reference matches**, results default to a review order with filters for professional review, research or uncertainty, and background context. Each finding explains why it is in its group, whether the evidence matches the uploaded call, what supports it, and a useful next step. CSV exports include these explanations and their limitations.
+Under **Matches**, results default to a review order with filters for professional review, research or uncertainty, and background context. Each finding explains why it is in its group, whether the evidence matches the uploaded call, what supports it, and a useful next step. CSV exports include these explanations and their limitations.
 
 An independently classified, allele-matched ClinVar pathogenic or likely pathogenic record can receive professional-review priority; other classifications remain visible as caveats. Uncertain or conflicting records need clarification. The review status describes the source's review process, not disease probability. See [ClinVar classifications](https://www.ncbi.nlm.nih.gov/clinvar/docs/clinsig/) and [review status](https://www.ncbi.nlm.nih.gov/clinvar/docs/review_status/).
 

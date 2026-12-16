@@ -4,6 +4,7 @@ import { ANNOTATION_SOURCE_NAMES } from "../utils/annotationPresentation";
 import { getMatchInterpretation } from "../utils/findingInterpretation";
 import { variantLabel } from "../utils/matchIdentity";
 import { plainWikiText } from "../utils/variantPresentation";
+import { Details } from "./Details";
 import {
   buildChromosomeIndex,
   moveRegion,
@@ -73,7 +74,6 @@ function RegionForm({
   const [error, setError] = useState("");
   return (
     <form
-      className="mt-4"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -132,42 +132,42 @@ function RegionView({
         <p className="font-mono text-xs font-medium text-slate-700">
           {region.start.toLocaleString()}–{region.end.toLocaleString()} bp
         </p>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="Previous region"
-            className="icon-button"
-            disabled={region.start === 1}
-            onClick={() => change(moveRegion(region, track.length, "left"))}
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            className="secondary-button px-2 py-1.5 text-xs"
-            disabled={entire}
-            onClick={() => change(moveRegion(region, track.length, "out"))}
-          >
-            Zoom out
-          </button>
-          <button
-            type="button"
-            className="secondary-button px-2 py-1.5 text-xs"
-            disabled={entire}
-            onClick={() => change({ start: 1, end: track.length })}
-          >
-            Reset
-          </button>
-          <button
-            type="button"
-            aria-label="Next region"
-            className="icon-button"
-            disabled={region.end === track.length}
-            onClick={() => change(moveRegion(region, track.length, "right"))}
-          >
-            →
-          </button>
-        </div>
+        {!entire && (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="Previous region"
+              className="icon-button"
+              disabled={region.start === 1}
+              onClick={() => change(moveRegion(region, track.length, "left"))}
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              className="secondary-button px-2 py-1.5 text-xs"
+              onClick={() => change(moveRegion(region, track.length, "out"))}
+            >
+              Zoom out
+            </button>
+            <button
+              type="button"
+              className="secondary-button px-2 py-1.5 text-xs"
+              onClick={() => change({ start: 1, end: track.length })}
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              aria-label="Next region"
+              className="icon-button"
+              disabled={region.end === track.length}
+              onClick={() => change(moveRegion(region, track.length, "right"))}
+            >
+              →
+            </button>
+          </div>
+        )}
       </div>
       <div
         className="mt-4 flex h-24 gap-0.5 border-b border-slate-200 sm:gap-1"
@@ -205,22 +205,23 @@ function RegionView({
           </button>
         ))}
       </div>
-      <div className="mt-2 min-h-10 text-xs leading-5 text-slate-600">
+      <div className="mt-2 min-h-10 text-sm leading-5 text-slate-600">
         {bin ? (
           <>
             {bin.start.toLocaleString()}–{bin.end.toLocaleString()} bp · {entries(bin.count)} ·{" "}
             {bin.matched.toLocaleString()} with matches · {legend[bin.level]}
           </>
+        ) : !peak ? (
+          "No entries in this interval."
+        ) : region.start === region.end ? (
+          "Zoomed to a single base."
         ) : (
-          <>
-            {peak
-              ? "Bar height shows file entries, up to " + peak.toLocaleString() + " per interval."
-              : "No entries in this interval."}{" "}
-            {region.start === region.end ? "At single-base resolution." : "Choose a bar to zoom in."}
-          </>
+          `Select a bar to zoom in. The tallest contains ${entries(peak)}.`
         )}
       </div>
-      <RegionForm key={region.start + "-" + region.end} region={region} length={track.length} change={change} />
+      <Details label="Go to an exact range">
+        <RegionForm key={region.start + "-" + region.end} region={region} length={track.length} change={change} />
+      </Details>
     </>
   );
 }
@@ -278,7 +279,7 @@ function EntryList({
   const first = page * pageSize;
   const end = Math.min(first + pageSize, rows.length);
   return (
-    <div className="mt-5 border-t border-slate-200 pt-4">
+    <div className="mt-2 border-t border-slate-200 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p role="status" className="text-xs tabular-nums text-slate-600">
           {rows.length > pageSize ? (first + 1).toLocaleString() + "–" + end.toLocaleString() + " of " : ""}
@@ -392,11 +393,8 @@ function MapView({ index, calls, onMatch }: MapProps) {
           )}
         </div>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Choose a chromosome to explore your file. Each strip runs from base 1 to{" "}
-          {build === "Unknown"
-            ? "the last position reported in your file. The build is unknown, so coordinates are unverified."
-            : "the end of that chromosome."}{" "}
-          Colors show the highest reading priority in each interval. They do not measure risk.
+          Choose a chromosome to see its entries. Colors suggest what to read first. They don’t measure risk.
+          {build === "Unknown" && " Positions are unverified because the genome build is unknown."}
         </p>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-600">
           {legend.map((label, i) => (
@@ -427,25 +425,31 @@ function MapView({ index, calls, onMatch }: MapProps) {
               />
             ))}
           </div>
-          <p className="mt-3 text-xs leading-5 text-slate-500">
-            Counts include repeated entries and missing genotypes retained in your file. Empty regions give no
-            information about the underlying sequence.
-          </p>
+          <Details label="How to read the map" className="mt-2">
+            <p>
+              Each strip runs from base 1 to{" "}
+              {build === "Unknown" ? "the last position in your file" : "the end of the chromosome"}. Each color shows
+              the highest reading priority in that region.
+            </p>
+            <p className="mt-2">
+              Counts include repeats and missing genotypes. The file gives no sequence information for empty regions.
+            </p>
+          </Details>
         </div>
         <div className="min-w-0 p-4 sm:p-6">
           <h3 ref={detail} tabIndex={-1} className="scroll-mt-8 text-lg font-semibold tracking-tight text-slate-900">
             {selected.length ? "Chromosome " + selected.name : "Unplaced entries"}
           </h3>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-sm text-slate-600">
             {entries(selected.indices.length)} · {selected.matched.toLocaleString()} with reference matches
           </p>
           {selected.length ? (
             <RegionView key={build + selected.name} index={index} track={selected} region={region} change={setZoom} />
           ) : (
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              These records have missing or out-of-range coordinates, an unsupported mitochondrial reference, or a
-              contig outside the standard chromosome set.
-            </p>
+            <Details label="Why are these entries unplaced?">
+              These entries have missing or out-of-range positions, an unsupported mitochondrial reference, or a
+              location outside the standard chromosomes.
+            </Details>
           )}
           <EntryList
             key={[build, selected.name, region.start, region.end].join("/")}

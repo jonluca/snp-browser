@@ -17,6 +17,7 @@ import {
 import type { ReferencePackState } from "../types/annotations";
 import { formatReferenceBytes, safeReferenceUrl } from "../utils/annotationPresentation";
 import { REFERENCE_CATEGORIES, REFERENCE_SOURCE_INFO, type ReferenceCategory } from "../utils/referenceSourceInfo";
+import { Details } from "./Details";
 
 interface ReferenceLibraryProps {
   packs: ReferencePackState[];
@@ -59,42 +60,36 @@ function PackRow({
   const downloaded = Math.max(0, Math.min(state.downloadedBytes, bytes || state.downloadedBytes));
   const homepage = safeReferenceUrl(pack.homepage);
   const licenseUrl = safeReferenceUrl(pack.licenseUrl);
-  const sample = /\b(?:sample|demo|example|subset)\b/i.test(pack.coverage);
+  const sample = /^(?:sample|demo|example|subset)\b/i.test(pack.coverage.trim());
   const sourceInfo = REFERENCE_SOURCE_INFO[pack.source];
   const Icon = CATEGORY_ICONS[sourceInfo.category];
 
   return (
-    <article className="grid gap-4 p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-6 lg:grid-cols-[auto_minmax(0,1fr)_10rem] lg:gap-x-5">
+    <article className="grid gap-3 p-4 sm:grid-cols-[auto_minmax(0,1fr)_10rem] sm:gap-4 sm:p-5">
       <div className="hidden size-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 sm:flex">
         <Icon aria-hidden="true" className="size-5" />
       </div>
       <div className="min-w-0 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h2 className="text-base font-semibold tracking-tight text-slate-950">{pack.name}</h2>
-          <span className="tag">{REFERENCE_CATEGORIES[sourceInfo.category]}</span>
+          <span className="text-xs text-slate-600 tabular-nums">
+            {pack.recordCount.toLocaleString()} {pack.recordCount === 1 ? "record" : "records"} ·{" "}
+            {formatReferenceBytes(bytes)}
+          </span>
+          {sample && <span className="tag border-amber-200 bg-amber-50 text-amber-800">Sample only</span>}
           {status === "ready" && (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
               <Check aria-hidden="true" className="size-4" /> Saved
             </span>
           )}
         </div>
-        <p className="mt-1.5 text-sm leading-6 text-slate-700">{sourceInfo.use}</p>
-        <p className="mt-2 text-[13px] leading-5 text-slate-600">
-          <span className="mr-1.5 font-semibold text-slate-800">{sample ? "Sample coverage" : "Coverage"}</span>
-          {pack.coverage}
-        </p>
-
-        <details className="group mt-3 text-xs leading-5 text-slate-500">
-          <summary className="flex w-fit cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-sm [&::-webkit-details-marker]:hidden">
-            <span className="tabular-nums">{pack.recordCount.toLocaleString()} records</span>
-            {pack.sourceRelease && <span className="border-l border-slate-200 pl-3">{pack.sourceRelease}</span>}
-            <span className="inline-flex items-center gap-1 font-medium text-brand-700 group-hover:underline">
-              Source and license
-              <ChevronDown aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-180" />
-            </span>
-          </summary>
-          <div className="mt-3 space-y-2 rounded-lg bg-slate-50 p-4 text-slate-600">
+        <p className="mt-1 text-sm leading-5 text-slate-700">{sourceInfo.use}</p>
+        <Details label="Coverage, source & license" className="mt-1 text-[13px] [&>summary]:py-1.5">
+          <div className="space-y-2 text-sm leading-6 text-slate-600">
+            <p className="font-medium text-slate-800">{REFERENCE_CATEGORIES[sourceInfo.category]}</p>
             <p>{pack.description}</p>
+            <p>{pack.coverage}</p>
+            {pack.sourceRelease && <p>Source release · {pack.sourceRelease}</p>}
             <p>{pack.attribution}</p>
             <p>
               Pack {pack.version} · Built {pack.builtAt}
@@ -124,7 +119,7 @@ function PackRow({
               )}
             </div>
           </div>
-        </details>
+        </Details>
         {status === "downloading" && (
           <div className="mt-4" role="status">
             <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-slate-600">
@@ -148,7 +143,7 @@ function PackRow({
           </p>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-start-2 lg:col-start-auto lg:flex-col lg:pt-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:flex-col sm:pt-1">
         {status === "ready" ? (
           <>
             <label className="inline-flex cursor-pointer items-center gap-2 py-2 text-sm font-medium text-slate-700">
@@ -187,14 +182,11 @@ function PackRow({
             disabled={busy}
             onClick={() => onDownload(pack.id)}
             aria-label={`${status === "error" ? "Retry downloading" : "Download"} ${pack.name}`}
-            className="secondary-button inline-flex items-center justify-center gap-2 text-brand-700 hover:border-brand-200 hover:bg-brand-50 lg:w-full"
+            className="secondary-button inline-flex items-center justify-center gap-2 text-brand-700 hover:border-brand-200 hover:bg-brand-50 sm:w-full"
           >
             <Download aria-hidden="true" className="size-4" />
             {status === "error" ? "Retry download" : "Download"}
           </button>
-        )}
-        {status !== "downloading" && (
-          <span className="text-xs tabular-nums text-slate-500">{formatReferenceBytes(bytes)}</span>
         )}
       </div>
     </article>
@@ -241,7 +233,7 @@ export function ReferenceLibrary({
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Data sources</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            Download public datasets to browse offline or match against your DNA on this device.
+            Save a source to browse offline or use it in your analysis.
           </p>
         </div>
         <button
@@ -272,14 +264,13 @@ export function ReferenceLibrary({
         className="surface-panel mb-5 flex flex-wrap items-center justify-between gap-4 p-5"
       >
         <div className="max-w-2xl text-sm leading-6 text-slate-600">
-          <p className="font-semibold text-slate-900">{formatReferenceBytes(savedBytes)} in current downloads</p>
+          <p className="font-semibold text-slate-900">{formatReferenceBytes(savedBytes)} saved on this device</p>
           <p id="reference-storage-description">
-            Clearing downloads removes all reference packs, including older versions. SNPedia and your open analysis
-            stay available.
+            Clearing downloads removes all versions. SNPedia and your open analysis stay available.
           </p>
           {cleared && (
             <p role="status" className="mt-1 font-medium text-brand-700">
-              Reference downloads cleared.
+              Downloads cleared.
             </p>
           )}
         </div>
@@ -290,35 +281,31 @@ export function ReferenceLibrary({
           aria-describedby="reference-storage-description"
           className="secondary-button text-red-700 hover:border-red-200 hover:bg-red-50"
         >
-          {clearing ? "Clearing downloads…" : "Clear reference downloads"}
+          {clearing ? "Clearing…" : "Clear all downloads"}
         </button>
       </div>
       {error && (
         <div role="alert" className="surface-panel mb-5 flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="min-w-0 flex-1 basis-72 text-sm leading-6 break-words text-slate-700">
-            {!packs.length && (
-              <p className="font-semibold text-slate-900">The optional reference catalog couldn’t load.</p>
-            )}
+            {!packs.length && <p className="font-semibold text-slate-900">Couldn’t load the list of sources.</p>}
             <p>
               {!packs.length && error === "Failed to fetch"
-                ? "Check your connection and try again. You can still use the included datasets below."
+                ? "Check your connection. The included sources below are still available."
                 : error}
             </p>
           </div>
           <button type="button" onClick={onRetry} disabled={loading || busy} className="secondary-button">
-            Retry loading library
+            Retry
           </button>
         </div>
       )}
       {loading && (
         <p role="status" className="mb-5 flex items-center gap-2 text-sm text-slate-500">
-          <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Loading reference library…
+          <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Loading sources…
         </p>
       )}
       {!loading && !error && packs.length === 0 && (
-        <div className="surface-panel p-8 text-center text-sm text-slate-500">
-          No reference packs are available in the current library.
-        </div>
+        <div className="surface-panel p-8 text-center text-sm text-slate-500">No downloads available.</div>
       )}
       {packs.length > 0 && (
         <div className="surface-panel divide-y divide-slate-200">
@@ -333,7 +320,7 @@ export function ReferenceLibrary({
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.currentTarget.value)}
-                placeholder="Search sources and coverage"
+                placeholder="Search sources"
                 className="field-control pl-10"
               />
             </label>

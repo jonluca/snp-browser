@@ -2,12 +2,12 @@ import { Activity, Blend, History, Landmark, Microscope, Orbit, Users } from "lu
 
 export const panels = [
   ["topics", "Research topics", Microscope, "Coffee, sleep and mosquito bites"],
-  ["combinations", "Marker combinations", Blend, "Traits that involve several sites"],
-  ["rarity", "Rarest variants", Orbit, "Allele frequencies in gnomAD"],
-  ["populations", "Populations", Users, "1000 Genomes frequencies and linkage"],
-  ["expression", "Gene expression", Activity, "Tissue studies from GTEx and the eQTL Catalogue"],
-  ["ancient", "Ancient DNA", Landmark, "Archaic markers and ancient samples"],
-  ["history", "ClinVar history", History, "Changes in classification and review"],
+  ["combinations", "Marker combinations", Blend, "Traits linked to several DNA markers"],
+  ["rarity", "Rarest variants", Orbit, "How rare are these variants?"],
+  ["populations", "Populations", Users, "Compare across groups of people"],
+  ["expression", "Gene expression", Activity, "How gene activity varies by tissue"],
+  ["ancient", "Ancient DNA", Landmark, "Explore markers from ancient samples"],
+  ["history", "ClinVar history", History, "How variant ratings have changed"],
 ] as const;
 
 export type Explorer = (typeof panels)[number][0];
